@@ -57,14 +57,12 @@ def document_card(documents: tuple[Document, ...], texts: Texts) -> str:
 
 
 def lists(period: Period, totals: Totals, texts: Texts) -> list[str]:
-    """Return the closed lists of a short period."""
+    """Return the closed lists. A month can have hundreds of cards, so their list is in the boards of its weeks."""
     if period.kind not in WITH_LISTS:
         return []
-    return [
-        parts.request_list(texts.say("requests_title"), totals.requests),
-        parts.card_list(totals.cards, texts),
-        parts.document_list(totals.documents, texts),
-    ]
+    cards = parts.card_list(totals.cards, texts) if period.kind == periods.WEEKLY else ""
+    requests = parts.request_list(texts.say("requests_title"), totals.requests)
+    return [requests, cards, parts.document_list(totals.documents, texts)]
 
 
 def render(period: Period, context: Context) -> str:

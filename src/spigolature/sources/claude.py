@@ -51,7 +51,8 @@ def read(record: dict, place: Place) -> Reply:
     message, usage = record["message"], record["message"]["usage"]
     cache = (usage.get("cache_read_input_tokens") or 0, usage.get("cache_creation_input_tokens") or 0)
     tokens = Tokens(usage["input_tokens"], usage["output_tokens"], *cache)
-    return Reply(message["id"], record["timestamp"], message["model"], tokens, None, place)
+    long_cache = (usage.get("cache_creation") or {}).get("ephemeral_1h_input_tokens") or 0
+    return Reply(message["id"], record["timestamp"], message["model"], tokens, None, place, long_cache)
 
 
 def collect(scope: Scope) -> Answer:

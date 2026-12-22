@@ -58,6 +58,16 @@ def test_the_cost_of_claude_code_uses_the_list_price(read, works):
     assert (row.tool, row.model, row.role, row.area, row.project) == ("claude", "claude-opus-5", "main", "team", "app")
 
 
+def test_the_cache_of_one_hour_costs_two_times_the_input(read, works):
+    answer = claude_answer(works)
+    answer["message"]["usage"]["cache_creation"] = {"ephemeral_1h_input_tokens": 400_000}
+    write(claude_file(), answer)
+
+    (row,) = only(read(claude), "usage")
+
+    assert row.cost == 5 + 25 + 0.5 + 0.6 * 6.25 + 0.4 * 10
+
+
 def test_an_answer_with_more_records_counts_one_time_with_its_last_numbers(read, works):
     write(claude_file(), claude_answer(works, output=1), claude_answer(works, output=9))
 
