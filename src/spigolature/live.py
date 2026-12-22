@@ -1,0 +1,140 @@
+"""What is open now: the change requests and the cards. The last good answers are in the cache."""
+
+import datetime as dt
+import json
+from collections.abc import Callable, Iterable
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, replace
+from pathlib import Path
+
+from spigolature.config import Config
+from spigolature.errors import SourceError
+from spigolature.files import write_changed
+from spigolature.sources import Source
+from spigolature.store import as_json, read_record
+
+STALE_DAYS = 30
+READY, BROKEN, WAITING, DRAFT, STALE = STEPS = ("ready", "broken", "waiting", "draft", "stale")
+# Each reason that stops a merge has a text in the language files.
+CONFLICT, CHANGES, CHECKS = "conflict", "changes", "checks"
+
+
+@dataclass(frozen=True)
+class OpenRequest:
+    """One open change request. `for_team` is a review that a team must do, and not the user."""
+
+    repo: str
+    number: int
+    title: str
+    url: str
+    author: str
+    opened: dt.datetime
+    updated: dt.datetime
+    draft: bool = False
+    approved: bool = False
+    problem: str = ""
+    checks_run: bool = False
+    for_team: bool = False
+
+    def step(self, now: dt.datetime) -> str:
+        """Return what the request needs to go on."""
+        if self.draft:
+            return DRAFT
+        if self.can_merge:
+            return READY
+        if (now - self.updated).days > STALE_DAYS:
+            return STALE
+        return BROKEN if self.problem else WAITING
+
+    @property
+    def can_merge(self) -> bool:
+        """Tell if somebody approved the request and nothing stops it."""
+        return self.approved and not self.problem and not self.checks_run
+
+
+@dataclass(frozen=True)
+class OpenCard:
+    """One card in progress."""
+
+    key: str
+    title: str
+    status: str
+    url: str
+    person: str
+    updated: dt.datetime
+
+
+KINDS = {"open": OpenRequest, "reviews": OpenRequest, "cards": OpenCard, "team": OpenCard}
+
+
+@dataclass(frozen=True)
+class Part:
+    """The last good answer of a source for one box."""
+
+    at: dt.datetime
+    records: list
+    failed: bool = False
+
+
+type Live = dict[tuple[str, str], Part]
+
+
+def load(path: Path) -> Live:
+    """Read the cache. A cache that this version cannot read is empty."""
+    try:
+        saved = json.loads(path.read_text(encoding="utf-8"))
+        return {
+            (part["source"], part["box"]): Part(
+                dt.datetime.fromisoformat(part["at"]),
+                [read_record(KINDS[part["box"]], record) for record in part["records"]],
+                part["failed"],
+            )
+            for part in saved
+        }
+    except OSError, ValueError, KeyError, TypeError:
+        return {}
+
+
+def save(path: Path, live: Live) -> None:
+    """Write the cache."""
+    parts = [
+        {
+            "source": source,
+            "box": box,
+            "at": part.at.isoformat(),
+            "failed": part.failed,
+            "records": [{key: as_json(value) for key, value in vars(record).items()} for record in part.records],
+        }
+        for (source, box), part in live.items()
+    ]
+    write_changed(path, json.dumps(parts, ensure_ascii=False))
+
+
+def ask(read: Callable[[Config], list], config: Config) -> list | SourceError:
+    """Return the records, or the error of a source that did not answer."""
+    try:
+        return read(config)
+    except SourceError as error:
+        return error
+
+
+def ask_all(sources: Iterable[Source], config: Config) -> dict[tuple[str, str], list | SourceError]:
+    """Ask the sources for the boxes of the home, all of them at the same time."""
+    wanted = {(source.name, box): source.live[box] for source in sources for box in source.live if needs(box, config)}
+    with ThreadPoolExecutor() as pool:
+        answers = pool.map(lambda read: ask(read, config), wanted.values())
+        return dict(zip(wanted, answers, strict=True))
+
+
+def refresh(old: Live, answers: dict[tuple[str, str], list | SourceError], now: dt.datetime) -> Live:
+    """Take the new answers. A source that failed keeps its last good one."""
+    new = {}
+    for key, answer in answers.items():
+        failed = isinstance(answer, SourceError)
+        new[key] = replace(old.get(key, Part(now, [])), failed=True) if failed else Part(now, answer)
+    return new
+
+
+def needs(box: str, config: Config) -> bool:
+    """Tell if the home shows a kind of live data. A box that is off gets no request."""
+    return {"open": "changes"}.get(box, box) in config.boxes

@@ -1,49 +1,160 @@
-/* spigolature: the style of the boards. The colors come from the Obsidian theme. */
+/* spigolature: the style of the boards. Every color comes from the Obsidian theme. */
 
 /* A board starts with its own title. */
 .spigolature :is(.inline-title, .metadata-container) {
   display: none;
 }
+/* A note that shows a board: no frame, no title and no link icon around it. */
+.markdown-embed:has(.spigo) {
+  --embed-border-start: 0;
+  --embed-padding: 0;
+}
+.markdown-embed:has(.spigo) > :is(.markdown-embed-title, .markdown-embed-link) {
+  display: none;
+}
 
 .spigo {
   --line: var(--background-modifier-border);
+  --tone: var(--interactive-accent);
   container-type: inline-size;
   font-size: var(--font-ui-small);
   line-height: 1.4;
 }
-.spigo :is(p, section, h1, h3) {
+.spigo :is(p, section, h1, h2, h3) {
   margin: 0;
 }
+.spigo a {
+  background-image: none;
+  color: inherit;
+  text-decoration: none;
+  /* Some themes paint the links with a fill color, which wins over `color`. */
+  -webkit-text-fill-color: currentColor;
+}
+.spigo a:hover {
+  text-decoration: underline;
+}
+.spigo :is(small, header p, .card > p, .legend) {
+  color: var(--text-muted);
+}
+.spigo small {
+  font-size: 0.88em;
+}
 
+.spigo .green { --tone: var(--color-green); }
+.spigo .yellow { --tone: var(--color-yellow); }
+.spigo .pink { --tone: var(--color-pink); }
+.spigo .purple { --tone: var(--color-purple); }
+.spigo .cyan { --tone: var(--color-cyan); }
+.spigo .blue { --tone: var(--color-blue); }
+.spigo .muted { --tone: var(--text-faint); }
+.spigo .good { color: var(--color-green); }
+.spigo .bad { color: var(--color-red); }
+
+/* Title, numbers, links. */
 .spigo header {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 4px 16px;
-  margin: 8px 0 12px;
+  gap: 4px 14px;
+  margin: 8px 0 14px;
 }
 .spigo h1 {
   font-size: 1.9em;
   color: var(--text-normal);
 }
-.spigo header p {
+.spigo h2 {
+  margin: 14px 0 8px;
+  font-size: 1.15em;
+  color: var(--text-normal);
+}
+.spigo h2 small {
+  font-weight: normal;
+}
+.spigo .step {
+  padding: 0 6px;
+  font-size: 1.7em;
   color: var(--text-muted);
 }
-
 .spigo header .alert {
   flex-basis: 100%;
   color: var(--text-warning);
 }
+.spigo nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-left: auto;
+}
+.spigo nav a {
+  padding: 2px 12px;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  color: var(--text-muted);
+}
+.spigo nav a:hover {
+  border-color: var(--tone);
+  color: var(--text-normal);
+  text-decoration: none;
+}
 
+/* Numbers. A trend has its history on the right. */
+.spigo .tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr));
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.spigo .tile {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-content: start;
+  padding: 10px 16px;
+  border: 1px solid color-mix(in srgb, var(--tone) 35%, transparent);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--tone) 12%, var(--background-primary));
+}
+.spigo .tile > :not(.columns) {
+  grid-column: 1;
+}
+.spigo .tile b {
+  font-size: 2em;
+  line-height: 1.2;
+  white-space: nowrap;
+  color: var(--tone);
+}
+.spigo .columns {
+  grid-area: 1 / 2 / span 3;
+  align-self: end;
+  display: flex;
+  align-items: end;
+  gap: 3px;
+  width: 64px;
+  height: 48px;
+}
+.spigo .columns i {
+  flex: 1;
+  border-radius: 2px 2px 0 0;
+  background: color-mix(in srgb, var(--tone) 35%, transparent);
+}
+.spigo .columns i:last-child {
+  background: var(--tone);
+}
+
+/* Boxes. */
 .spigo .cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
   gap: 12px;
+  margin-bottom: 12px;
+}
+.spigo > .card {
+  margin-bottom: 12px;
 }
 .spigo .card {
+  min-width: 0;
   padding: 12px 18px;
   border: 1px solid var(--line);
-  border-top: 3px solid var(--interactive-accent);
+  border-top: 3px solid var(--tone);
   border-radius: 14px;
   background: var(--background-secondary);
 }
@@ -59,13 +170,10 @@
   padding: 6px 0;
   border-top: 1px solid var(--line);
 }
-.spigo .item a {
+.spigo :is(.item, .row) > :is(a, span) {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-}
-.spigo :is(small, .card > p) {
-  color: var(--text-muted);
 }
 
 /* A name, its bar and its number. */
@@ -77,28 +185,86 @@
   padding: 6px 0;
   border-top: 1px solid var(--line);
 }
-.spigo .row span {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
 .spigo .row i {
   height: 10px;
   min-width: 4px;
   border-radius: 99px;
-  background: var(--interactive-accent);
+  background: var(--tone);
 }
 
-.callout[data-callout="spigo-requests"] {
-  --callout-icon: lucide-git-pull-request;
+/* One bar with a color for each part. */
+.spigo .bar {
+  display: flex;
+  gap: 2px;
+  height: 10px;
+  margin: 4px 0;
+  border-radius: 99px;
+  overflow: hidden;
 }
-.callout[data-callout="spigo-commits"] {
-  --callout-icon: lucide-git-commit-horizontal;
+.spigo .bar i {
+  flex-basis: 0;
+  min-width: 3px;
 }
+.spigo .legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  margin-bottom: 8px;
+  font-size: 0.88em;
+}
+.spigo .legend i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 5px;
+  border-radius: 3px;
+}
+.spigo .c1 { background: var(--color-purple); }
+.spigo .c2 { background: var(--color-cyan); }
+.spigo .c3 { background: var(--color-orange); }
+.spigo .c4 { background: var(--color-green); }
+.spigo .c5 { background: var(--color-pink); }
+.spigo .c6 { background: var(--color-yellow); }
+
+/* The days of a year: a block for each month, a column for each week. */
+.spigo .year {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 10px 14px;
+}
+.spigo .year b {
+  font-weight: normal;
+  color: var(--text-muted);
+}
+.spigo .year p {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(7, 11px);
+  grid-auto-columns: 11px;
+  gap: 3px;
+}
+.spigo .year :is(a, i) {
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--interactive-accent) var(--strength, 0%), var(--line));
+}
+.spigo .l1 { --strength: 25%; }
+.spigo .l2 { --strength: 50%; }
+.spigo .l3 { --strength: 75%; }
+.spigo .l4 { --strength: 100%; }
+
+/* The closed lists under a board. */
 .callout[data-callout^="spigo-"] {
+  --callout-icon: lucide-list;
   --callout-color: var(--color-accent-rgb, var(--color-purple-rgb));
+  margin: 6px 0;
   font-size: var(--font-ui-small);
 }
+.callout[data-callout="spigo-requests"] { --callout-icon: lucide-git-pull-request; }
+.callout[data-callout="spigo-commits"] { --callout-icon: lucide-git-commit-horizontal; }
+.callout[data-callout="spigo-cards"] { --callout-icon: lucide-square-kanban; }
+.callout[data-callout="spigo-documents"] { --callout-icon: lucide-file-text; }
+.callout[data-callout="spigo-sessions"] { --callout-icon: lucide-bot; }
 .callout[data-callout^="spigo-"] :is(p, ul) {
   margin: 0;
 }

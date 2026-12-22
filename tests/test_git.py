@@ -1,24 +1,21 @@
-import datetime as dt
-from zoneinfo import ZoneInfo
-
 import pytest
 from conftest import ME, Repo
+from factories import make_config, make_scope
 
 from spigolature.config import GitConfig
 from spigolature.sources import git
 
-ROME = ZoneInfo("Europe/Rome")
+
+def collect(root, *dates, exclude=(), authors=(ME,)):
+    """Scan some days."""
+    settings = make_config(git=GitConfig((root,), authors, exclude))
+    return git.collect(make_scope(settings, *dates))
 
 
-def midnight(date="2026-03-10"):
-    """Return the start of a day in Rome."""
-    return dt.datetime.fromisoformat(date).replace(tzinfo=ROME)
-
-
-def subjects(root, *dates, exclude=(), authors=(ME,)):
+def subjects(root, *dates, **changes):
     """Scan some days and return the subjects of each one."""
-    found = git.collect(GitConfig((root,), authors, exclude), midnight(dates[0]), ROME).commits
-    return [[commit.subject for commit in found if commit.time.date().isoformat() == date] for date in dates]
+    found = collect(root, *dates, **changes).records["commits"]
+    return [[commit.subject for day, commit in found if day.isoformat() == date] for date in dates]
 
 
 def test_a_day_starts_at_local_midnight(works):
@@ -137,17 +134,15 @@ def test_a_subject_with_a_strange_line_separator_stays_in_one_piece(works):
     assert subjects(works, "2026-03-10") == [["one\u2028two\x0cthree"]]
 
 
-def test_a_repository_that_git_cannot_read_is_reported(works):
+def test_a_repository_that_git_cannot_read_gives_a_warning(works):
     Repo(works / "good").commit("good", "2026-03-10T08:00:00+00:00")
     (works / "broken/.git").mkdir(parents=True)
 
-    found = git.collect(GitConfig((works,), (ME,), ()), midnight(), ROME)
-
-    assert found.failed == [works / "broken"]
-    assert [commit.subject for commit in found.commits] == ["good"]
+    assert collect(works, "2026-03-10").warnings == [("git_repo_failed", {"path": works / "broken"})]
+    assert subjects(works, "2026-03-10") == [["good"]]
 
 
 def test_a_repository_with_no_commit_is_not_a_problem(works):
     Repo(works / "empty")
 
-    assert git.collect(GitConfig((works,), (ME,), ()), midnight(), ROME).failed == []
+    assert collect(works, "2026-03-10").warnings == []

@@ -1,12 +1,12 @@
 """The words that the user sees, from the language files."""
 
-import datetime as dt
 import tomllib
 from collections import ChainMap
 from collections.abc import Iterable
 from pathlib import Path
 
 from spigolature.errors import UserError
+from spigolature.periods import Period
 
 FOLDER = Path(__file__).parent / "text"
 DEFAULT = "en"
@@ -26,11 +26,27 @@ class Texts:
         """Return a number with its noun, singular or plural."""
         return self.say(f"{key}_one" if number == 1 else f"{key}_many", n=number)
 
-    def day(self, day: dt.date) -> str:
-        """Return the long name of a day."""
-        weekday, month = self.words["weekdays"][day.weekday()], self.words["months"][day.month - 1]
-        name = self.say("day_name", weekday=weekday, day=day.day, month=month, year=day.year)
+    def money(self, value: float) -> str:
+        """Return a price in dollars."""
+        amount = f"{value:,.0f}" if value >= 10 else f"{value:.2f}"
+        signs = str.maketrans({",": self.words["thousands"], ".": self.words["decimal"]})
+        return self.say("money", amount=amount.translate(signs))
+
+    def date_words(self, period: Period) -> dict[str, object]:
+        """Return the words of the dates of a period, for its name."""
+        first, last, months = period.first, period.last, self.words["months"]
+        numbers = {"day": first.day, "last": last.day, "year": period.label[:4], "n": period.label[6:].lstrip("0")}
+        names = {"month": months[first.month - 1], "last_month": months[last.month - 1]}
+        return {**numbers, **names, "weekday": self.words["weekdays"][first.weekday()]}
+
+    def period(self, period: Period) -> str:
+        """Return the name of a period, for a title."""
+        name = self.say(f"{period.kind}_name", **self.date_words(period))
         return name[0].upper() + name[1:]
+
+    def short_period(self, period: Period) -> str:
+        """Return the short name of a period, for a list."""
+        return self.say(f"{period.kind}_short", **self.date_words(period))
 
 
 def available(folder: Path = FOLDER) -> list[str]:

@@ -1,0 +1,110 @@
+"""A number with the ones before it."""
+
+import statistics
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass
+
+from spigolature.boards.html import escape, text
+from spigolature.texts import Texts
+from spigolature.totals import Totals
+
+COMPARED = 4
+SMALL_CHANGE = 0.1
+LESS, SAME, MORE = -1, 0, 1
+
+
+@dataclass(frozen=True)
+class Trend:
+    """One number for each period, the last one is the current one. `better` tells which change is good."""
+
+    name: str
+    tone: str
+    values: list[float | None]
+    show: Callable[[float], str]
+    better: int = SAME
+
+    @property
+    def now(self) -> float | None:
+        """Return the current value."""
+        return self.values[-1]
+
+    @property
+    def usual(self) -> float:
+        """Return the mean of the values just before the current one."""
+        known = [value for value in self.values[-1 - COMPARED : -1] if value is not None]
+        return statistics.mean(known) if known else 0
+
+    @property
+    def ratio(self) -> float:
+        """Return the change from the usual value: 0.5 is a half more."""
+        return self.now / self.usual - 1
+
+
+def hours(value: float, texts: Texts) -> str:
+    """Return a time in minutes, hours or days."""
+    if value < 1:
+        return texts.say("minutes", n=round(value * 60))
+    return texts.say("hours", n=round(value)) if value < 48 else texts.say("days", n=round(value / 24))
+
+
+def trends_of(history: list[Totals], texts: Texts) -> list[Trend]:
+    """Return the trends of some periods."""
+
+    def count(action: str) -> list[int]:
+        return [len(totals.did(action)) for totals in history]
+
+    whole = "{:.0f}".format
+    return [
+        Trend("trend_merged", "green", count("merged"), whole, MORE),
+        Trend("trend_hours", "yellow", [item.merge_hours for item in history], lambda value: hours(value, texts), LESS),
+        Trend("trend_reviews", "pink", count("reviewed"), whole, MORE),
+        Trend("trend_cards", "purple", [len(item.cards) for item in history], whole),
+        Trend("trend_cost", "cyan", [item.cost or None for item in history], texts.money),
+        Trend("trend_cost_of_merge", "blue", [item.cost_of_merge for item in history], texts.money, LESS),
+    ]
+
+
+def judgment(trend: Trend) -> str:
+    """Return the color of a change. A small one, and one that is not good or bad, has no color."""
+    if abs(trend.ratio) < SMALL_CHANGE or trend.better == SAME:
+        return ""
+    return "good" if trend.ratio * trend.better > 0 else "bad"
+
+
+def judged_change(trend: Trend, usual: str) -> str:
+    """Return the usual value with the direction and the color of the change."""
+    arrow = "↑" if trend.ratio > 0 else "↓"
+    return f'<small class="{judgment(trend)}">{arrow} {usual}</small>'
+
+
+def change(trend: Trend, texts: Texts, judged: bool) -> str:
+    """Return the usual value. With `judged`, an arrow and a color tell if the change is good."""
+    if not trend.usual or trend.now is None:
+        return ""
+    usual = text(texts.say("usual", value=trend.show(trend.usual)))
+    return judged_change(trend, usual) if judged else f"<small>{usual}</small>"
+
+
+def columns(trend: Trend) -> str:
+    """Return a small column for each value."""
+    top = max((value for value in trend.values if value), default=1)
+    bars = (
+        f'<i style="height:{max((value or 0) / top, 0.03):.0%}" title="{escape(trend.show(value or 0))}"></i>'
+        for value in trend.values
+    )
+    return f'<div class="columns">{"".join(bars)}</div>' if len(trend.values) > 1 else ""
+
+
+def tile(trend: Trend, texts: Texts, judged: bool) -> str:
+    """Return the current value with its history. A number that never had a value has no tile."""
+    if not any(trend.values):
+        return ""
+    value = trend.show(trend.now) if trend.now is not None else "–"
+    words = f"<span>{text(texts.say(trend.name))}</span>{change(trend, texts, judged)}"
+    return f'<div class="tile {trend.tone}"><b>{value}</b>{words}{columns(trend)}</div>'
+
+
+def tiles(shown: Iterable[Trend], texts: Texts, judged: bool) -> str:
+    """Return some trends side by side, or nothing when none has a value."""
+    content = "".join(tile(trend, texts, judged) for trend in shown)
+    return f'<div class="tiles">{content}</div>' if content else ""

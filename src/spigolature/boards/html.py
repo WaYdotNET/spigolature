@@ -1,4 +1,4 @@
-"""The parts that the boards share."""
+"""The HTML that the boards share. Obsidian shows it with no script and no plugin."""
 
 from collections.abc import Iterable, Sequence
 from html import escape
@@ -9,27 +9,26 @@ def page(parts: Iterable[str]) -> str:
     return "\n\n".join(["---\ncssclasses: [spigolature]\n---", *filter(None, parts)]) + "\n"
 
 
+def block(content: str) -> str:
+    """Return a part of a board, or nothing when it is empty."""
+    return f'<div class="spigo">{content}</div>' if content else ""
+
+
 def text(value: str) -> str:
     """Return a text that goes between two tags."""
     return escape(value, quote=False)
 
 
-def link(url: str, name: str) -> str:
-    """Return a link to a web page."""
-    return f'<a class="external-link" href="{escape(url)}">{text(name)}</a>'
+def link(url: str, content: str, css: str = "") -> str:
+    """Return a link to a web page around some HTML."""
+    return f'<a class="{f"external-link {css}".strip()}" href="{escape(url)}">{content}</a>'
 
 
-def header(title: str, facts: str, alerts: Iterable[str] = ()) -> str:
-    """Return the title of a board, its small numbers and its alerts."""
-    lines = "".join(f'<p class="alert">{text(alert)}</p>' for alert in alerts)
-    numbers = f"<p>{text(facts)}</p>" if facts else ""
-    return f'<div class="spigo"><header><h1>{text(title)}</h1>{numbers}{lines}</header></div>'
-
-
-def meter(name: str, hint: str, value: int, top: int) -> str:
-    """Return a row with a bar."""
-    label = f'<span title="{escape(hint)}">{escape(name)}</span>'
-    return f'<div class="row">{label}<i style="width:{value / top:.0%}"></i><b>{value}</b></div>'
+def note_link(path: str, content: str, css: str = "", hint: str = "") -> str:
+    """Return a link to a note of the vault around some HTML."""
+    target = escape(path)
+    title = f' title="{escape(hint)}"' if hint else ""
+    return f'<a class="{f"internal-link {css}".strip()}" data-href="{target}" href="{target}"{title}>{content}</a>'
 
 
 def item(content: str, note: str) -> str:
@@ -37,15 +36,26 @@ def item(content: str, note: str) -> str:
     return f'<div class="item">{content}<small>{text(note)}</small></div>'
 
 
-def card(title: str, rows: Sequence[str]) -> str:
-    """Return a box with a title, or nothing when it has no rows."""
-    return f'<section class="card"><h3>{text(title)}</h3>{"".join(rows)}</section>' if rows else ""
+def meter(content: str, value: int, top: int) -> str:
+    """Return a row with some HTML, a bar and a number."""
+    return f'<div class="row">{content}<i style="width:{value / top:.0%}"></i><b>{value}</b></div>'
+
+
+def paragraph(value: str) -> str:
+    """Return a line of text, or nothing when it is empty."""
+    return f"<p>{text(value)}</p>" if value else ""
+
+
+def card(title: str, rows: Sequence[str], css: str = "") -> str:
+    """Return a box with a title in HTML, or nothing when it has no rows."""
+    name = f"card {css}".strip()
+    return f'<section class="{name}"><h3>{title}</h3>{"".join(rows)}</section>' if rows else ""
 
 
 def cards(boxes: Iterable[str]) -> str:
     """Return the boxes side by side, or nothing when all of them are empty."""
     content = "".join(boxes)
-    return f'<div class="spigo"><div class="cards">{content}</div></div>' if content else ""
+    return block(f'<div class="cards">{content}</div>' if content else "")
 
 
 def group(name: str, items: Iterable[str]) -> list[str]:
@@ -53,6 +63,12 @@ def group(name: str, items: Iterable[str]) -> list[str]:
     return [f"<p><b>{text(name)}</b></p><ul>", *(f"<li>{line}</li>" for line in items), "</ul>"]
 
 
+def listing(items: Iterable[str]) -> list[str]:
+    """Return the lines of a list of HTML items, or nothing when there are none."""
+    lines = [f"<li>{line}</li>" for line in items]
+    return ["<ul>", *lines, "</ul>"] if lines else []
+
+
 def callout(kind: str, title: str, lines: Sequence[str]) -> str:
     """Return a closed callout, or nothing when it has no lines."""
-    return "\n> ".join([f"> [!{kind}]- {title}", *lines]) if lines else ""
+    return "\n> ".join([f"> [!spigo-{kind}]- {title}", *lines]) if lines else ""

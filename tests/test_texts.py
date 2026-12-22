@@ -3,7 +3,7 @@ import tomllib
 
 import pytest
 
-from spigolature import texts
+from spigolature import periods, texts
 from spigolature.errors import UserError
 
 
@@ -22,14 +22,17 @@ def test_every_language_has_the_same_words():
     assert keys["it"] == keys["en"]
 
 
-@pytest.mark.parametrize(("language", "name", "one", "many"), [
-    ("it", "Venerdì 1 maggio 2026", "1 commit", "2 commit"),
-    ("en", "Friday 1 May 2026", "1 commit", "2 commits"),
-])
+@pytest.mark.parametrize(
+    ("language", "name", "one", "many"),
+    [
+        ("it", "Venerdì 1 maggio 2026", "1 commit", "2 commit"),
+        ("en", "Friday 1 May 2026", "1 commit", "2 commits"),
+    ],
+)
 def test_days_and_numbers(language, name, one, many):
     words = texts.load([language])
 
-    assert words.day(dt.date(2026, 5, 1)) == name
+    assert words.period(periods.of_day("daily", dt.date(2026, 5, 1))) == name
     assert (words.count("commits", 1), words.count("commits", 2)) == (one, many)
 
 
