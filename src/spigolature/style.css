@@ -26,6 +26,7 @@
 .spigo a {
   background-image: none;
   color: inherit;
+  font-style: inherit;
   text-decoration: none;
   /* Some themes paint the links with a fill color, which wins over `color`. */
   -webkit-text-fill-color: currentColor;
