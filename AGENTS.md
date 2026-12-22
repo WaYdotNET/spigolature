@@ -21,7 +21,7 @@ This repository will be public. Files, commits, tests and pull requests never co
 
 ## Code
 
-- Python 3.12 or later, `uv`, `ruff`, `pytest`.
+- Python 3.15 or later, the same as `ai-tabs`. Use its new features when they make the code simpler. `uv`, `ruff`, `pytest`.
 - Code, comments, commits and documents are in English.
 - The texts that the user sees are in English and Italian, in language files, never in the code.
 - No test uses the network.
