@@ -1,0 +1,80 @@
+/* spigolature: the style of the boards. The colors come from the Obsidian theme. */
+
+/* A board starts with its own title. */
+.spigolature :is(.inline-title, .metadata-container) {
+  display: none;
+}
+
+.spigo {
+  --line: var(--background-modifier-border);
+  container-type: inline-size;
+  font-size: var(--font-ui-small);
+  line-height: 1.4;
+}
+.spigo :is(p, section, h1, h3) {
+  margin: 0;
+}
+
+.spigo header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+  margin: 8px 0 12px;
+}
+.spigo h1 {
+  font-size: 1.9em;
+  color: var(--text-normal);
+}
+.spigo header p {
+  color: var(--text-muted);
+}
+
+.spigo .card {
+  padding: 12px 18px;
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--interactive-accent);
+  border-radius: 14px;
+  background: var(--background-secondary);
+}
+.spigo h3 {
+  margin-bottom: 8px;
+  font-size: 1.05em;
+  color: var(--text-normal);
+}
+
+/* A name, its bar and its number. */
+.spigo .row {
+  display: grid;
+  grid-template-columns: minmax(0, 14em) 1fr auto;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+}
+.spigo .row span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.spigo .row i {
+  height: 10px;
+  min-width: 4px;
+  border-radius: 99px;
+  background: var(--interactive-accent);
+}
+@container (max-width: 480px) {
+  .spigo .row { grid-template-columns: minmax(0, 1fr) 30% auto; }
+}
+
+.callout[data-callout="spigo-commits"] {
+  --callout-icon: lucide-git-commit-horizontal;
+  --callout-color: var(--color-accent-rgb, var(--color-purple-rgb));
+  font-size: var(--font-ui-small);
+}
+.callout[data-callout="spigo-commits"] :is(p, ul) {
+  margin: 0;
+}
+.callout[data-callout="spigo-commits"] ul {
+  margin-bottom: 8px;
+}
