@@ -56,11 +56,19 @@ def test_every_branch_counts_but_not_the_stash_and_the_notes(works):
 
 def test_a_rebased_copy_of_a_commit_counts_once(works):
     repo = Repo(works / "app")
-    repo.commit("old text", "2026-03-10T08:00:00+00:00")
+    repo.commit("one", "2026-03-10T08:00:00+00:00")
     repo.git("branch", "copy")
-    repo.amend("new text", "2026-03-10T08:00:00+00:00")
+    repo.amend("one", "2026-03-10T08:00:00+00:00")
 
-    assert subjects(works, "2026-03-10") == [["new text"]]
+    assert subjects(works, "2026-03-10") == [["one"]]
+
+
+def test_two_commits_in_the_same_second_are_two(works):
+    repo = Repo(works / "app")
+    repo.commit("one", "2026-03-10T08:00:00+00:00")
+    repo.commit("two", "2026-03-10T08:00:00+00:00")
+
+    assert subjects(works, "2026-03-10") == [["two", "one"]]
 
 
 def test_only_the_exact_address_of_the_user_counts(works):

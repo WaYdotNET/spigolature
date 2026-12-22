@@ -16,9 +16,14 @@ class Commit:
     subject: str
 
     @property
-    def key(self) -> tuple[str, float]:
+    def moment(self) -> tuple[float, str]:
         """An amend and a rebase change the sha, but they keep the author time."""
-        return self.repo, self.time.timestamp()
+        return self.time.timestamp(), self.repo
+
+    @property
+    def copy_key(self) -> tuple[float, str, str]:
+        """The time alone is not enough: an agent can make two commits in the same second."""
+        return *self.moment, self.subject
 
 
 @dataclass(frozen=True)
@@ -38,13 +43,21 @@ def first_of(commits: Iterable[Commit], same: Callable[[Commit], object]) -> lis
 
 
 def without_repeats(commits: Iterable[Commit]) -> list[Commit]:
-    """Keep the first commit of each sha, because clones share history, and then of each key."""
-    return first_of(first_of(commits, attrgetter("sha")), attrgetter("key"))
+    """Keep the first commit of each sha, because clones share history, and then one copy of a rebased commit."""
+    return first_of(first_of(commits, attrgetter("sha")), attrgetter("copy_key"))
+
+
+def not_rewritten(saved: Day, scanned: Day) -> list[Commit]:
+    """Return the saved commits without the replaced ones: their sha is gone, and a new sha has their moment."""
+    known = {commit.sha for commit in saved.commits}
+    present = {commit.sha for commit in scanned.commits}
+    new_moments = {commit.moment for commit in scanned.commits if commit.sha not in known}
+    return [commit for commit in saved.commits if commit.sha in present or commit.moment not in new_moments]
 
 
 def merge(saved: Day, scanned: Day) -> Day:
-    """Add a new scan to a saved day. Nothing that is saved goes away."""
+    """Add a new scan to a saved day. A saved commit goes away only when its new version takes its place."""
     places = {commit.sha: commit.repo for commit in saved.commits}
     new = [commit for commit in scanned.commits if places.get(commit.sha, commit.repo) == commit.repo]
-    commits = without_repeats([*new, *saved.commits])
-    return Day(saved.date, tuple(sorted(commits, key=lambda commit: commit.key[::-1])))
+    commits = without_repeats([*new, *not_rewritten(saved, scanned)])
+    return Day(saved.date, tuple(sorted(commits, key=attrgetter("copy_key"))))

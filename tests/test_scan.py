@@ -82,6 +82,18 @@ def test_an_amend_between_two_runs_replaces_the_commit(run, works, vault):
     assert saved_subjects(vault) == ["correct"]
 
 
+def test_an_amend_does_not_touch_another_commit_of_the_same_second(run, works, vault):
+    repo = Repo(works / "app")
+    repo.commit("a stays", "2026-03-10T08:00:00+00:00")
+    repo.commit("with a typo", "2026-03-10T08:00:00+00:00")
+    run()
+    repo.amend("correct", "2026-03-10T08:00:00+00:00")
+
+    run()
+
+    assert saved_subjects(vault) == ["a stays", "correct"]
+
+
 def test_a_repository_that_moves_does_not_double_its_commits(run, works, vault):
     Repo(works / "old").commit("one", "2026-03-10T08:00:00+00:00")
     run()
