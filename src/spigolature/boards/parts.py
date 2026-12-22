@@ -2,7 +2,7 @@
 
 from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from spigolature import links, periods
 from spigolature.boards import html
@@ -20,12 +20,13 @@ ACTIONS = ("opened", "merged", "reviewed")
 
 @dataclass(frozen=True)
 class Context:
-    """What every board needs: the data, the words, the links and the names of the accounts."""
+    """What every board needs: the data, the words, the links, the names of the accounts and the reviews."""
 
     book: Book
     texts: Texts
     links: Links
     accounts: dict[str, str]
+    reviews: dict[str, str] = field(default_factory=dict)
 
 
 # ---------------------------------------------------------------- names

@@ -7,12 +7,15 @@ import sys
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
-from spigolature import config, scan, state, texts
+from spigolature import config, demo, doctor, forget, scan, setup, state, terminal, texts
 from spigolature.config import Config
 from spigolature.errors import UserError
 from spigolature.scan import Report
+from spigolature.triggers import apply as triggers
 
 type Words = texts.Texts
+
+LOG_LINES = 5
 
 
 def words_for(path: Path) -> Words:
@@ -76,7 +79,12 @@ def run_backfill(args: argparse.Namespace, words: Words) -> None:
     """Scan the past."""
     settings = config.load(args.config)
     with state.only_one(wait=True):
-        tell(scan.backfill(settings, args.since, now_of(settings), lambda month: print(words.period(month))), words)
+        tell(
+            scan.backfill(
+                settings, args.since, now_of(settings), lambda first, last: print(f"{first} … {last}", flush=True)
+            ),
+            words,
+        )
 
 
 def run_render(args: argparse.Namespace, words: Words) -> None:
@@ -84,6 +92,84 @@ def run_render(args: argparse.Namespace, words: Words) -> None:
     settings = config.load(args.config)
     with state.only_one(wait=True):
         tell(scan.render_all(settings, now_of(settings)), words)
+
+
+def trigger_line(name: str, on: bool, changed: bool, words: Words) -> str:
+    """Return the state of a trigger."""
+    states = [words.say("state_on" if on else "state_off"), *([words.say("state_changed")] if changed else [])]
+    return f"{words.say(f'trigger_{name}'):<24}{', '.join(states)}"
+
+
+def run_apply(args: argparse.Namespace, words: Words) -> None:
+    """Make the timers and the hooks the same as the config."""
+    for name, (on, changed) in triggers.apply(config.load(args.config), args.config).items():
+        print(trigger_line(name, on, changed, words))
+
+
+def run_status(args: argparse.Namespace, words: Words) -> None:
+    """Show what starts a scan, and the last ones."""
+    for name, on in triggers.status().items():
+        print(trigger_line(name, on, False, words))
+    age, log = state.age(), state.log_path()
+    print(
+        words.say("status_never") if age == float("inf") else words.say("status_age", time=words.duration(age / 3600))
+    )
+    print("\n".join(log.read_text(encoding="utf-8").splitlines()[-LOG_LINES:]) if log.exists() else "")
+
+
+def run_init(args: argparse.Namespace, words: Words) -> None:
+    """Ask the questions of the setup, then make the first scan."""
+    if not setup.run(args.config, words):
+        return print(words.say("init_stopped"))
+    run_apply(args, words)
+    args.live = args.force = args.detach = False
+    run_scan(args, words)
+
+
+def change_sources(args: argparse.Namespace, settings: Config, words: Words) -> None:
+    """Change one source, or show the list when the command has no name."""
+    if args.change:
+        setup.set_sources(args.config, {args.name: args.change == "on"})
+    elif terminal.is_terminal():
+        setup.choose_sources(args.config, settings, words)
+
+
+def run_sources(args: argparse.Namespace, words: Words) -> None:
+    """Show the sources, change them, or delete the data of one."""
+    if args.change == "forget":
+        return forget_source(args.name, config.load(args.config), words)
+    change_sources(args, config.load(args.config), words)
+    settings = config.load(args.config)
+    for name in setup.SOURCES:
+        print(f"[{'x' if setup.is_on(settings, name) else ' '}] {words.say(f'source_{name}')}")
+
+
+def forget_source(name: str, settings: Config, words: Words) -> None:
+    """Delete the data of a source that is off, after a yes."""
+    if setup.is_on(settings, name):
+        raise UserError("forget_is_on", source=name)
+    if setup.confirm(words, "forget_sure", source=words.say(f"source_{name}")):
+        with state.only_one(wait=True):
+            tell(forget.forget(settings, name, now_of(settings)), words)
+
+
+def run_doctor(args: argparse.Namespace, words: Words) -> None:
+    """Check everything. A problem gives a wrong exit code."""
+    good = True
+    for is_good, text in doctor.run(config.load(args.config), args.config, words):
+        print(f"{'✓' if is_good else '✗'} {text}")
+        good = good and is_good
+    if not good:
+        raise UserError("doctor_problems")
+
+
+def run_demo(args: argparse.Namespace, words: Words) -> None:
+    """Write a vault with false data."""
+    if args.folder.exists() and any(args.folder.iterdir()):
+        raise UserError("demo_not_empty", path=args.folder)
+    languages = [args.language, *(name for name in texts.available() if name != args.language)]
+    demo.make(args.folder, languages, dt.datetime.now().astimezone())
+    print(words.say("demo_done", path=args.folder))
 
 
 # ---------------------------------------------------------------- arguments
@@ -116,6 +202,18 @@ def arguments(argv: Sequence[str] | None) -> argparse.Namespace:
         help=words.say("help_from"),
     )
     add("render", run_render)
+    add("apply", run_apply)
+    add("status", run_status)
+    add("init", run_init).set_defaults(by="init")
+    sources = add("sources", run_sources)
+    sources.add_argument("change", nargs="?", choices=("on", "off", "forget"), help=words.say("help_change"))
+    sources.add_argument("name", nargs="?", choices=setup.SOURCES, help=words.say("help_name"))
+    add("doctor", run_doctor)
+    demo_parser = add("demo", run_demo)
+    demo_parser.add_argument("folder", type=Path, help=words.say("help_folder"))
+    demo_parser.add_argument(
+        "--language", choices=texts.available(), default=texts.DEFAULT, help=words.say("help_language")
+    )
     return parser.parse_args(argv)
 
 
@@ -125,8 +223,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     words = words_for(args.config)
     try:
         args.action(args, words)
+    except terminal.Stopped:
+        print(f"\n{words.say('init_stopped')}")
     except UserError as error:
-        print(words.say("error", text=words.say(error.key, **error.values)), file=sys.stderr)
+        print(words.say("error", text=message(words, error.key, error.values)), file=sys.stderr)
         return 1
     return 0
 

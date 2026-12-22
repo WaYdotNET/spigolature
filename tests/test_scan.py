@@ -35,7 +35,7 @@ def test_a_run_writes_the_data_and_the_board_of_the_last_seven_days(run, vault):
     report = run()
 
     days = [f"2026-03-{number:02}" for number in range(4, 11)]
-    assert report.files == 20
+    assert report.files == 21
     assert sorted(path.stem for path in vault.rglob("*.json")) == days
     boards = vault / "Spigolature/boards"
     assert sorted(path.stem for path in boards.glob("daily/*.md")) == days
@@ -43,6 +43,7 @@ def test_a_run_writes_the_data_and_the_board_of_the_last_seven_days(run, vault):
         "home.md",
         "monthly/2026-03.md",
         "quarterly/2026-Q1.md",
+        "report.md",
         "weekly/2026-W10.md",
         "weekly/2026-W11.md",
         "yearly/2026.md",
@@ -158,10 +159,10 @@ def test_the_backfill_reads_each_month_and_not_today(config_file, works, vault):
     months = []
 
     report = scan.backfill(
-        config.load(config_file()), dt.date(2026, 1, 30), TODAY, lambda month: months.append(month.label)
+        config.load(config_file()), dt.date(2026, 1, 30), TODAY, lambda first, last: months.append(str(last))
     )
 
-    assert (months, report.days) == (["2026-01", "2026-02", "2026-03"], 39)
+    assert (months, report.days) == (["2026-03-09", "2026-01-31", "2026-02-28", "2026-03-09"], 39)
     assert (saved_subjects(vault, "2026-01-31"), saved_subjects(vault, "2026-02-01")) == (
         ["in january"],
         ["in february"],

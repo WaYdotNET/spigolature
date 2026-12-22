@@ -134,6 +134,21 @@ def test_a_subject_with_a_strange_line_separator_stays_in_one_piece(works):
     assert subjects(works, "2026-03-10") == [["one\u2028two\x0cthree"]]
 
 
+@pytest.mark.parametrize(
+    "url",
+    [
+        "git@github.com:Team/Shop.git",
+        "https://github.com/Team/Shop",
+        "https://github.com/Team/Shop.git/",
+        "ssh://git@github.com/Team/Shop.git",
+    ],
+)
+def test_the_address_of_a_repository_gives_its_name(works, url):
+    Repo(works / "me/shop-copy").git("remote", "add", "origin", url)
+
+    assert git.remotes(GitConfig((works,), (ME,), ())) == {"team/shop": "me/shop-copy"}
+
+
 def test_a_repository_that_git_cannot_read_gives_a_warning(works):
     Repo(works / "good").commit("good", "2026-03-10T08:00:00+00:00")
     (works / "broken/.git").mkdir(parents=True)

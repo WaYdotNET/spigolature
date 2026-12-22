@@ -1,29 +1,39 @@
 """One scan: ask each source, save the days, write the boards."""
 
 import datetime as dt
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass, field, replace
 from functools import partial
 from itertools import groupby
 from pathlib import Path
 
-from spigolature import live, periods, state, store, texts
+from spigolature import live, periods, properties, review, state, store, texts
 from spigolature.boards import day as day_board
 from spigolature.boards import home as home_board
 from spigolature.boards import period as period_board
+from spigolature.boards import report as report_board
 from spigolature.boards.parts import Context
 from spigolature.config import Config
 from spigolature.days import Day, add_records
 from spigolature.errors import SourceError
 from spigolature.files import write_changed
-from spigolature.links import FOLDER, HOME, Links, board
+from spigolature.links import FOLDER, HOME, REPORT, Links, board
 from spigolature.periods import DAILY, ONE_DAY, Period
-from spigolature.sources import Answer, Scope, Source, claude, documents, git, github, jira, omp
+from spigolature.sources import Answer, Scope, Source, claude, documents, git, github, gitlab, jira, linear, omp
 from spigolature.totals import Book
 
 LAST_DAYS = 7
-# Jira is after the sources with the texts, because it looks for the cards that they name.
-SOURCES = (git.SOURCE, github.SOURCE, claude.SOURCE, omp.SOURCE, documents.SOURCE, jira.SOURCE)
+# Jira and Linear are after the sources with the texts, because they look for the cards that the texts name.
+SOURCES = (
+    git.SOURCE,
+    github.SOURCE,
+    gitlab.SOURCE,
+    claude.SOURCE,
+    omp.SOURCE,
+    documents.SOURCE,
+    jira.SOURCE,
+    linear.SOURCE,
+)
 
 type Warning = tuple[str, dict]
 
@@ -128,9 +138,10 @@ def scan_days(config: Config, dates: Sequence[dt.date], sources: list[Source], t
 
 def make_context(config: Config, today: dt.date) -> Context:
     """Read every day of the vault, for the boards."""
-    words = texts.load(config.languages)
-    book = Book(store.load_all(data_folder(config)), today)
-    return Context(book, words, Links(config.vault, config.notes, words), config.accounts)
+    words, folder = texts.load(config.languages), data_folder(config)
+    book = Book(store.load_all(folder), today)
+    links = Links(config.vault, config.notes, words)
+    return Context(book, words, links, config.accounts, review.load_all(folder, words))
 
 
 def periods_from(book: Book, since: dt.date) -> list[Period]:
@@ -145,27 +156,40 @@ def periods_from(book: Book, since: dt.date) -> list[Period]:
     return list(dict.fromkeys(period for period in (*near, *found) if period))
 
 
-def write_board(config: Config, period: Period, context: Context) -> bool:
+def write_board(vault: Path, period: Period, context: Context) -> bool:
     """Write the board of a period when it changed."""
     render = day_board.render if period.kind == DAILY else period_board.render
-    return write_changed(config.vault / f"{board(period)}.md", render(period, context))
+    return write_changed(vault / f"{board(period)}.md", render(period, context))
 
 
-def write_boards(config: Config, context: Context, since: dt.date) -> int:
+def write_boards(vault: Path, context: Context, since: dt.date) -> int:
     """Write the boards from a day, and count the files that changed."""
-    return sum(write_board(config, period, context) for period in periods_from(context.book, since))
+    return sum(write_board(vault, period, context) for period in periods_from(context.book, since))
 
 
-def write_home(config: Config, context: Context, now: dt.datetime) -> int:
-    """Write the home from the last live data."""
-    home = home_board.Home(context, live.load(state.live_path()), now)
-    return write_changed(config.vault / f"{HOME}.md", home_board.render(config.boxes, home))
+def write_home(vault: Path, boxes: Sequence[str], home: home_board.Home) -> int:
+    """Write the home."""
+    return write_changed(vault / f"{HOME}.md", home_board.render(boxes, home))
+
+
+def write_report(vault: Path, context: Context) -> int:
+    """Write the report."""
+    return write_changed(vault / f"{REPORT}.md", report_board.render(context))
+
+
+def write_properties(config: Config, context: Context, since: dt.date) -> int:
+    """Write the properties of the notes of the user, when the config wants them."""
+    if not config.properties:
+        return 0
+    return properties.write_notes(periods_from(context.book, since), context, git.remotes(config.git))
 
 
 def write_from(config: Config, since: dt.date, now: dt.datetime) -> int:
-    """Write the boards from a day, and the home."""
+    """Write everything that shows the data from a day."""
     context = make_context(config, now.date())
-    return write_boards(config, context, since) + write_home(config, context, now)
+    home = home_board.Home(context, live.load(state.live_path()), now)
+    boards = write_boards(config.vault, context, since) + write_report(config.vault, context)
+    return boards + write_home(config.vault, config.boxes, home) + write_properties(config, context, since)
 
 
 # ---------------------------------------------------------------- commands
@@ -179,6 +203,19 @@ def refresh_live(config: Config, now: dt.datetime) -> list[Warning]:
     return [failure(source, error) for (source, _), error in answers.items() if isinstance(error, SourceError)]
 
 
+def write_reviews(config: Config, today: dt.date) -> list[Warning]:
+    """Ask for the reviews that are due, when the config wants them."""
+    if config.review is None:
+        return []
+    context, folder, warnings = make_context(config, today), data_folder(config), []
+    for period in review.due(context, folder):
+        try:
+            review.write(config.review, period, context, folder)
+        except SourceError as error:
+            warnings.append(("review_failed", {"period": period.label, "reason": str(error)}))
+    return warnings
+
+
 def sources_for(config: Config, fast: bool) -> list[Source]:
     """Return the sources of a run. A fast run leaves out the slow ones of this computer."""
     return [source for source in active(config) if not (fast and source.slow)]
@@ -189,19 +226,26 @@ def run(config: Config, now: dt.datetime, fast: bool = False) -> Report:
     dates = recent_days(now.date())
     state.mark_run()
     report = scan_days(config, dates, sources_for(config, fast), now.date())
-    report += Report(warnings=refresh_live(config, now))
+    report += Report(warnings=refresh_live(config, now) + ([] if fast else write_reviews(config, now.date())))
     report.files += write_from(config, dates[0], now)
     return report
 
 
-def backfill(config: Config, since: dt.date, now: dt.datetime, tell: Callable[[Period], None]) -> Report:
-    """Scan the past, one month at a time. A month that is complete gets no request, so a stop loses little."""
-    report = Report()
-    for month, days in groupby(days_until(since, now.date() - ONE_DAY), partial(periods.of_day, periods.MONTHLY)):
-        tell(month)
-        report += scan_days(config, list(days), active(config), now.date())
-    report.files += write_from(config, since, now)
-    return report
+def chunks(dates: list[dt.date], sources: list[Source]) -> Iterator[tuple[list[dt.date], list[Source]]]:
+    """Split a long scan. The files of this computer are read one time, and the services one month at a time."""
+    yield dates, [source for source in sources if source.slow]
+    services = [source for source in sources if not source.slow]
+    for _, days in groupby(dates, partial(periods.of_day, periods.MONTHLY)):
+        yield list(days), services
+
+
+def backfill(config: Config, since: dt.date, now: dt.datetime, tell: Callable[[dt.date, dt.date], None]) -> Report:
+    """Scan the past. A day that is done gets no request, so a stop loses little."""
+    dates, report = days_until(since, now.date() - ONE_DAY), Report()
+    for days, sources in chunks(dates, active(config)) if dates else ():
+        tell(days[0], days[-1])
+        report += scan_days(config, days, sources, now.date())
+    return Report(len(dates), report.files + write_from(config, since, now), report.warnings)
 
 
 def render_all(config: Config, now: dt.datetime) -> Report:

@@ -40,7 +40,9 @@ def saved(vault):
 def backfill(config_file):
     """Return a function that reads the past with GitHub on."""
     settings = config_file(after="[github]\nenabled = true")
-    return lambda since: scan.backfill(config.load(settings), dt.date.fromisoformat(since), TODAY, lambda month: None)
+    return lambda since: scan.backfill(
+        config.load(settings), dt.date.fromisoformat(since), TODAY, lambda first, last: None
+    )
 
 
 def did(record):

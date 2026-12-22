@@ -2,6 +2,7 @@
 
 import datetime as dt
 import os
+import re
 import subprocess
 from collections.abc import Iterator, Sequence
 from concurrent.futures import ThreadPoolExecutor
@@ -16,6 +17,7 @@ from spigolature.sources import Answer, Scope, Source
 
 FIELD = "\x1f"
 TIMEOUT = 120
+ORIGIN = re.compile(r'\[remote "origin"\][^\[]*?url = \S+?[:/]([^/\s:]+/[^/\s]+?)(?:\.git)?/?\s')
 LOG = (
     "log",
     # The stash and the notes are commits too, but not work of the user.
@@ -71,6 +73,16 @@ def find_repos(config: GitConfig) -> dict[str, Path]:
         name = root_name(path, root)
         repos[home_name(path) if name in repos else name] = path
     return repos
+
+
+def remotes(config: GitConfig) -> dict[str, str]:
+    """Return the local name of each repository of a code host, from its address: `owner/name`, in lower case."""
+    found: dict[str, str] = {}
+    for name, path in find_repos(config).items():
+        match = ORIGIN.search((path / ".git/config").read_text(encoding="utf-8", errors="replace"))
+        if match:
+            found.setdefault(match[1].lower(), name)
+    return found
 
 
 def clean_environment() -> dict[str, str]:
