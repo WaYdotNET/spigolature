@@ -25,6 +25,7 @@ This repository will be public. Files, commits, tests and pull requests never co
 - Code, comments, commits and documents are in English.
 - The texts that the user sees are in English and Italian, in language files, never in the code.
 - No test uses the network.
+- Before a commit: `uv run ruff check`, `uv run scripts/check_complexity.py src scripts tests`, `uv run pytest -q`, `python3 scripts/check_private_terms.py`.
 - The package writes only in its own folder of the vault. It never writes in the text of the user.
 
 ## Agent skills
