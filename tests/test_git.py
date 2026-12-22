@@ -10,11 +10,15 @@ from spigolature.sources import git
 ROME = ZoneInfo("Europe/Rome")
 
 
+def midnight(date="2026-03-10"):
+    """Return the start of a day in Rome."""
+    return dt.datetime.fromisoformat(date).replace(tzinfo=ROME)
+
+
 def subjects(root, *dates, exclude=(), authors=(ME,)):
     """Scan some days and return the subjects of each one."""
-    days = [dt.date.fromisoformat(date) for date in dates]
-    found = git.collect(GitConfig((root,), authors, exclude), days, ROME)
-    return [[commit.subject for commit in day.commits] for day in found.days]
+    found = git.collect(GitConfig((root,), authors, exclude), midnight(dates[0]), ROME).commits
+    return [[commit.subject for commit in found if commit.time.date().isoformat() == date] for date in dates]
 
 
 def test_a_day_starts_at_local_midnight(works):
@@ -137,13 +141,13 @@ def test_a_repository_that_git_cannot_read_is_reported(works):
     Repo(works / "good").commit("good", "2026-03-10T08:00:00+00:00")
     (works / "broken/.git").mkdir(parents=True)
 
-    found = git.collect(GitConfig((works,), (ME,), ()), [dt.date(2026, 3, 10)], ROME)
+    found = git.collect(GitConfig((works,), (ME,), ()), midnight(), ROME)
 
     assert found.failed == [works / "broken"]
-    assert [commit.subject for commit in found.days[0].commits] == ["good"]
+    assert [commit.subject for commit in found.commits] == ["good"]
 
 
 def test_a_repository_with_no_commit_is_not_a_problem(works):
     Repo(works / "empty")
 
-    assert git.collect(GitConfig((works,), (ME,), ()), [dt.date(2026, 3, 10)], ROME).failed == []
+    assert git.collect(GitConfig((works,), (ME,), ()), midnight(), ROME).failed == []

@@ -47,7 +47,10 @@ def test_the_data_file_of_a_day(run, works, vault):
     assert json.loads((vault / "Spigolature/data/2026/2026-03-04.json").read_text()) == {
         "version": 1,
         "date": "2026-03-04",
+        "done": [],
+        "failed": [],
         "commits": [{"repo": "app", "time": "2026-03-04T09:00:00+01:00", "sha": sha, "subject": "first"}],
+        "requests": [],
     }
 
 

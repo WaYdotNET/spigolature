@@ -30,6 +30,16 @@
   color: var(--text-muted);
 }
 
+.spigo header .alert {
+  flex-basis: 100%;
+  color: var(--text-warning);
+}
+
+.spigo .cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 12px;
+}
 .spigo .card {
   padding: 12px 18px;
   border: 1px solid var(--line);
@@ -43,10 +53,25 @@
   color: var(--text-normal);
 }
 
+/* A title and a small note. */
+.spigo .item {
+  display: grid;
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+}
+.spigo .item a {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.spigo :is(small, .card > p) {
+  color: var(--text-muted);
+}
+
 /* A name, its bar and its number. */
 .spigo .row {
   display: grid;
-  grid-template-columns: minmax(0, 14em) 1fr auto;
+  grid-template-columns: minmax(0, 1fr) 45% auto;
   align-items: center;
   gap: 12px;
   padding: 6px 0;
@@ -63,18 +88,20 @@
   border-radius: 99px;
   background: var(--interactive-accent);
 }
-@container (max-width: 480px) {
-  .spigo .row { grid-template-columns: minmax(0, 1fr) 30% auto; }
-}
 
+.callout[data-callout="spigo-requests"] {
+  --callout-icon: lucide-git-pull-request;
+}
 .callout[data-callout="spigo-commits"] {
   --callout-icon: lucide-git-commit-horizontal;
+}
+.callout[data-callout^="spigo-"] {
   --callout-color: var(--color-accent-rgb, var(--color-purple-rgb));
   font-size: var(--font-ui-small);
 }
-.callout[data-callout="spigo-commits"] :is(p, ul) {
+.callout[data-callout^="spigo-"] :is(p, ul) {
   margin: 0;
 }
-.callout[data-callout="spigo-commits"] ul {
+.callout[data-callout^="spigo-"] ul {
   margin-bottom: 8px;
 }

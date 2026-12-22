@@ -1,5 +1,6 @@
 """Shared parts of the tests: no network, false repositories and a false vault."""
 
+import json
 import os
 import socket
 import subprocess
@@ -67,6 +68,56 @@ class Repo:
                  when="2026-03-10T15:00:00+00:00")
 
 
+class FakeGitHub:
+    """A `gh` command that gives saved answers and writes down each call."""
+
+    SCRIPT = """#!/bin/sh
+cd "$(dirname "$0")"
+echo "$*" | tr '\\n' ' ' >> calls; echo >> calls
+case "$*" in *reviewed-by*) name=reviews;; *) name=own;; esac
+case "$*" in *after=*) name="$name-2";; esac
+if [ -f "$name.error" ]; then cat "$name.error" >&2; fi
+cat "$name.json"
+[ ! -f "$name.error" ]
+"""
+
+    def __init__(self, folder: Path) -> None:
+        self.folder = folder
+        folder.mkdir()
+        (folder / "gh").write_text(self.SCRIPT)
+        (folder / "gh").chmod(0o755)
+        self.answer("own", [])
+        self.answer("reviews", [])
+
+    def answer(self, name: str, nodes: list[dict], more: bool = False) -> None:
+        """Save one page of a search."""
+        info = {"hasNextPage": more, "endCursor": "next-page" if more else None}
+        data = {"viewer": {"login": "ada"}, "search": {"pageInfo": info, "nodes": nodes}}
+        (self.folder / f"{name}.json").write_text(json.dumps({"data": data}))
+
+    def fail(self, name: str, reason: str) -> None:
+        """Make a search fail. The answer stays, as in a partial answer of GitHub."""
+        (self.folder / f"{name}.error").write_text(reason)
+
+    def repair(self) -> None:
+        """Remove the failures."""
+        for path in self.folder.glob("*.error"):
+            path.unlink()
+
+    def calls(self) -> list[str]:
+        """Return the calls."""
+        path = self.folder / "calls"
+        return path.read_text().splitlines() if path.exists() else []
+
+
+@pytest.fixture(autouse=True)
+def github(monkeypatch, tmp_path):
+    """Put the false `gh` before the real one, in every test."""
+    fake = FakeGitHub(tmp_path / "bin")
+    monkeypatch.setenv("PATH", f"{fake.folder}{os.pathsep}{os.environ['PATH']}")
+    return fake
+
+
 @pytest.fixture
 def works(tmp_path):
     """Return the folder of the repositories."""
@@ -93,7 +144,8 @@ def config_file(tmp_path, works, vault):
         top_lines = [f"{key} = {changes.get(key, value)}" for key, value in top.items()]
         git_lines = [f"{key} = {changes.get(key, value)}" for key, value in git.items()]
         path = tmp_path / "config.toml"
-        path.write_text("\n".join([changes.get("extra", ""), *top_lines, "[git]", *git_lines]))
+        lines = [changes.get("extra", ""), *top_lines, "[git]", *git_lines, changes.get("after", "")]
+        path.write_text("\n".join(lines))
         return path
 
     return write

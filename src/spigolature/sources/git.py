@@ -11,7 +11,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from spigolature.config import GitConfig
-from spigolature.days import Commit, Day, without_repeats
+from spigolature.days import Commit, without_repeats
 from spigolature.errors import UserError
 
 FIELD = "\x1f"
@@ -32,7 +32,7 @@ LOG = (
 class Scan:
     """The answer of the git source."""
 
-    days: list[Day]
+    commits: list[Commit]
     repos: int
     failed: list[Path]
 
@@ -117,17 +117,11 @@ def read_commits(logs: dict[str, list[list[str]] | None], timezone: ZoneInfo) ->
     )
 
 
-def split_days(commits: list[Commit], dates: Sequence[dt.date]) -> list[Day]:
-    """Put each commit in its day. A rebase can give a commit of an older day, and it goes away."""
-    return [Day(date, tuple(commit for commit in commits if commit.time.date() == date)) for date in dates]
-
-
-def collect(config: GitConfig, dates: Sequence[dt.date], timezone: ZoneInfo) -> Scan:
-    """Read the commits of some days in sequence, from midnight of the first one."""
+def collect(config: GitConfig, since: dt.datetime, timezone: ZoneInfo) -> Scan:
+    """Read the commits from a moment. A rebase can also give a commit with an older author time."""
     repos = find_repos(config)
-    since = dt.datetime.combine(dates[0], dt.time(), timezone)
     commands = [log_command(path, config.authors, since) for path in repos.values()]
     with ThreadPoolExecutor() as pool:
         logs = dict(zip(repos, pool.map(read_log, commands), strict=True))
     failed = [repos[name] for name, log in logs.items() if log is None]
-    return Scan(split_days(read_commits(logs, timezone), dates), len(repos), failed)
+    return Scan(read_commits(logs, timezone), len(repos), failed)
