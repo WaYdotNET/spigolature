@@ -41,6 +41,16 @@ cssclasses: [spigolature]
 """
 
 
+def test_a_squash_and_its_commit_count_as_one_work():
+    squash = commit(subject="add a page (#12)", minute=1)
+    day = Day(DATE, (commit(), squash, commit(subject="fix", minute=2)))
+
+    page = board.render(day, ITALIAN)
+
+    assert "<p>2 commit · 1 repository</p>" in page
+    assert "> <li>add a page ×2</li>\n> <li>fix</li>\n" in page
+
+
 def test_a_day_with_no_work_has_only_its_title():
     assert board.render(Day(DATE), ITALIAN) == """---
 cssclasses: [spigolature]
@@ -73,7 +83,7 @@ def test_a_repository_name_cannot_add_html():
 
 
 def test_the_board_of_a_busy_day_has_at_most_10_kb():
-    commits = [commit(f"team/service-{number % 8}", "feat(api): add the new filter to the list of orders", number)
+    commits = [commit(f"team/service-{number % 8}", f"feat(api): add the filter {number} to the list of orders", number)
                for number in range(80)]
 
     assert len(board.render(Day(DATE, tuple(commits)), ITALIAN).encode()) <= 10 * 1024

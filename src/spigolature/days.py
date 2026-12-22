@@ -1,9 +1,13 @@
 """The work of one day, and how a new scan adds to it."""
 
 import datetime as dt
+import re
+from collections import Counter
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from operator import attrgetter
+
+SQUASH_SUFFIX = re.compile(r" \(#\d+\)$")
 
 
 @dataclass(frozen=True)
@@ -61,3 +65,11 @@ def merge(saved: Day, scanned: Day) -> Day:
     new = [commit for commit in scanned.commits if places.get(commit.sha, commit.repo) == commit.repo]
     commits = without_repeats([*new, *not_rewritten(saved, scanned)])
     return Day(saved.date, tuple(sorted(commits, key=attrgetter("copy_key"))))
+
+
+def works(day: Day) -> dict[str, Counter[str]]:
+    """Count the commits of each repository by subject. A squash repeats a commit and adds the number of its request."""
+    repos: dict[str, Counter[str]] = {}
+    for commit in day.commits:
+        repos.setdefault(commit.repo, Counter())[SQUASH_SUFFIX.sub("", commit.subject)] += 1
+    return repos
