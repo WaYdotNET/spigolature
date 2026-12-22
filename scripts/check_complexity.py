@@ -1,4 +1,4 @@
-"""Stop when a function has a maintainability index below 70.
+"""Stop when a function has a maintainability index below its limit: 70, or 60 for a test, which has many values.
 
 Usage: check_complexity.py FOLDER...
 """
@@ -10,17 +10,22 @@ from pathlib import Path
 
 from radon.metrics import mi_visit
 
-LIMIT = 70
+LIMIT, TEST_LIMIT = 70, 60
+
+
+def functions(source: str) -> Iterator[ast.FunctionDef | ast.AsyncFunctionDef]:
+    """Return every function of a file."""
+    return (node for node in ast.walk(ast.parse(source)) if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef))
 
 
 def low_functions(path: Path) -> Iterator[str]:
-    """Return a message for each function of a file that is below the limit."""
+    """Return a message for each function of a file that is below its limit."""
     source = path.read_text(encoding="utf-8")
-    for node in ast.walk(ast.parse(source)):
-        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
-            index = mi_visit(ast.get_source_segment(source, node), multi=True)
-            if index < LIMIT:
-                yield f"{path}:{node.lineno}: {node.name} has {index:.1f}, the minimum is {LIMIT}"
+    limit = TEST_LIMIT if path.parts[0] == "tests" else LIMIT
+    for node in functions(source):
+        index = mi_visit(ast.get_source_segment(source, node), multi=True)
+        if index < limit:
+            yield f"{path}:{node.lineno}: {node.name} has {index:.1f}, the minimum is {limit}"
 
 
 def main(folders: list[str]) -> int:

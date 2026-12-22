@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 ME = "ada@example.com"
+NOW = "2026-03-10T18:00:00+01:00"
 
 
 @pytest.fixture(autouse=True)
@@ -25,6 +26,8 @@ def no_network(monkeypatch):
 def no_git_settings(monkeypatch, tmp_path):
     """Hide the git config of the computer, and its home."""
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.delenv("XDG_CACHE_HOME", raising=False)
+    monkeypatch.setattr("spigolature.sources.github.PAUSE", 0)
     monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
     monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
 
@@ -39,10 +42,14 @@ class Repo:
 
     def git(self, *args: str, when: str = "2026-03-10T12:00:00+00:00", email: str = ME) -> str:
         """Run git at a fixed time."""
-        person = {f"GIT_{role}_{key}": value for role in ("AUTHOR", "COMMITTER")
-                  for key, value in (("NAME", "Ada"), ("EMAIL", email), ("DATE", when))}
-        result = subprocess.run(["git", *args], cwd=self.path, env={**os.environ, **person}, check=True,
-                                capture_output=True, text=True)
+        person = {
+            f"GIT_{role}_{key}": value
+            for role in ("AUTHOR", "COMMITTER")
+            for key, value in (("NAME", "Ada"), ("EMAIL", email), ("DATE", when))
+        }
+        result = subprocess.run(
+            ["git", *args], cwd=self.path, env={**os.environ, **person}, check=True, capture_output=True, text=True
+        )
         return result.stdout.strip()
 
     def commit(self, subject: str, when: str, email: str = ME) -> str:
@@ -64,8 +71,16 @@ class Repo:
 
     def amend(self, subject: str, author_time: str) -> None:
         """Rewrite the last commit later, with the same author time."""
-        self.git("commit", "-q", "--amend", "--allow-empty", f"--date={author_time}", "-m", subject,
-                 when="2026-03-10T15:00:00+00:00")
+        self.git(
+            "commit",
+            "-q",
+            "--amend",
+            "--allow-empty",
+            f"--date={author_time}",
+            "-m",
+            subject,
+            when="2026-03-10T15:00:00+00:00",
+        )
 
 
 class FakeGitHub:
@@ -74,7 +89,13 @@ class FakeGitHub:
     SCRIPT = """#!/bin/sh
 cd "$(dirname "$0")"
 echo "$*" | tr '\\n' ' ' >> calls; echo >> calls
-case "$*" in *reviewed-by*) name=reviews;; *) name=own;; esac
+case "$*" in
+  *user-review-requested*) name=asked-user;;
+  *review-requested*) name=asked;;
+  *is:open*archived*) name=open;;
+  *reviewed-by*) name=reviews;;
+  *) name=own;;
+esac
 case "$*" in *after=*) name="$name-2";; esac
 if [ -f "$name.error" ]; then cat "$name.error" >&2; fi
 cat "$name.json"
@@ -86,8 +107,8 @@ cat "$name.json"
         folder.mkdir()
         (folder / "gh").write_text(self.SCRIPT)
         (folder / "gh").chmod(0o755)
-        self.answer("own", [])
-        self.answer("reviews", [])
+        for name in ("own", "reviews", "open", "asked", "asked-user"):
+            self.answer(name, [])
 
     def answer(self, name: str, nodes: list[dict], more: bool = False) -> None:
         """Save one page of a search."""

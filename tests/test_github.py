@@ -4,17 +4,22 @@ import datetime as dt
 import json
 
 import pytest
+from conftest import NOW
 
 from spigolature import config, scan
 
-TODAY = dt.date(2026, 3, 10)
+TODAY = dt.datetime.fromisoformat(NOW)
 
 
 def node(number, created, merged=None, title="add a page", reviews=()):
     """Build a pull request as GitHub gives it."""
     return {
-        "number": number, "title": title, "url": f"https://github.com/team/shop/pull/{number}",
-        "createdAt": created, "mergedAt": merged, "repository": {"nameWithOwner": "team/shop"},
+        "number": number,
+        "title": title,
+        "url": f"https://github.com/team/shop/pull/{number}",
+        "createdAt": created,
+        "mergedAt": merged,
+        "repository": {"nameWithOwner": "team/shop"},
         "reviews": {"nodes": [{"submittedAt": time} for time in reviews]},
     }
 
@@ -31,6 +36,13 @@ def saved(vault):
     return lambda day="2026-03-10": json.loads((vault / f"Spigolature/data/2026/{day}.json").read_text())
 
 
+@pytest.fixture
+def backfill(config_file):
+    """Return a function that reads the past with GitHub on."""
+    settings = config_file(after="[github]\nenabled = true")
+    return lambda since: scan.backfill(config.load(settings), dt.date.fromisoformat(since), TODAY, lambda month: None)
+
+
 def did(record):
     """Return the actions of each request of a day."""
     return {request["number"]: request["did"] for request in record["requests"]}
@@ -41,10 +53,17 @@ def test_the_data_of_a_request(run, github, saved):
 
     run()
 
-    assert saved("2026-03-09")["requests"] == [{
-        "repo": "team/shop", "number": 7, "title": "add a page", "url": "https://github.com/team/shop/pull/7",
-        "opened": "2026-03-09T23:30:00+01:00", "merged": "2026-03-10T09:00:00+01:00", "did": ["opened"],
-    }]
+    assert saved("2026-03-09")["requests"] == [
+        {
+            "repo": "team/shop",
+            "number": 7,
+            "title": "add a page",
+            "url": "https://github.com/team/shop/pull/7",
+            "opened": "2026-03-09T23:30:00+01:00",
+            "merged": "2026-03-10T09:00:00+01:00",
+            "did": ["opened"],
+        }
+    ]
     assert did(saved("2026-03-10")) == {7: ["merged"]}
 
 
@@ -79,9 +98,9 @@ def test_every_page_of_a_search_counts(run, github, saved):
 def test_a_request_asks_for_25_items_from_local_midnight_of_the_first_day(run, github):
     run()
 
-    own, reviews = github.calls()
+    own, reviews = github.calls()[:2]
     assert "first: 25" in own
-    assert "is:pr updated:>=2026-03-04T00:00:00+01:00 author:@me" in own
+    assert "is:pr author:@me updated:>=2026-03-04T00:00:00+01:00" in own
     assert "reviewed-by:@me -author:@me" in reviews
     assert 'author: "ada"' in reviews
 
@@ -92,7 +111,7 @@ def test_a_partial_answer_is_a_failure(run, github, saved):
 
     report = run()
 
-    assert report.failures == {"github": "gh: Resource limits exceeded"}
+    assert report.warnings == [("source_failed", {"source": "github", "reason": "gh: Resource limits exceeded"})]
     assert (saved()["requests"], saved()["failed"]) == ([], ["github"])
 
 
@@ -122,7 +141,7 @@ def test_a_failure_does_not_touch_a_day_that_github_already_answered_after_its_e
 
     run()
 
-    assert (saved("2026-03-09")["done"], saved("2026-03-09")["failed"]) == (["github"], [])
+    assert (saved("2026-03-09")["done"], saved("2026-03-09")["failed"]) == (["git", "github"], [])
     assert (saved("2026-03-10")["done"], saved("2026-03-10")["failed"]) == ([], ["github"])
 
 
@@ -130,7 +149,7 @@ def test_a_missing_gh_command_is_a_failure_of_the_source(run, github, monkeypatc
     (github.folder / "gh").unlink()
     monkeypatch.setenv("PATH", "/usr/bin:/bin")
 
-    assert "gh" in run().failures["github"]
+    assert "gh" in run().warnings[0][1]["reason"]
     assert saved()["failed"] == ["github"]
 
 
@@ -167,3 +186,31 @@ def test_a_source_that_is_off_gets_no_request(config_file, github, after):
     scan.run(config.load(config_file(after=after)), TODAY)
 
     assert github.calls() == []
+
+
+def test_a_day_that_is_done_gets_no_request(run, github):
+    run()
+    before = len(github.calls())
+
+    run()
+
+    assert "author:@me updated:>=2026-03-10T00:00:00+01:00" in github.calls()[before]
+
+
+def test_the_past_uses_the_days_of_the_action(backfill, github):
+    backfill("2026-02-27")
+
+    created, merged, closed, still_open = github.calls()[:4]
+    assert "author:@me created:2026-02-27T00:00:00+01:00..2026-02-28T23:59:59+01:00" in created
+    assert "author:@me merged:2026-02-27T00:00:00+01:00..2026-02-28T23:59:59+01:00" in merged
+    assert "created:<=2026-02-28T23:59:59+01:00 closed:>=2026-02-27T00:00:00+01:00" in closed
+    assert "created:<=2026-02-28T23:59:59+01:00 is:open" in still_open
+
+
+def test_a_second_backfill_asks_nothing(backfill, github):
+    backfill("2026-02-27")
+    before = len(github.calls())
+
+    backfill("2026-02-27")
+
+    assert len(github.calls()) == before

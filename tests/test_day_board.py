@@ -1,91 +1,31 @@
-import datetime as dt
 from importlib.resources import files
 
 import pytest
+from factories import DATE, make_commit, make_context, make_request, make_session, make_usage
 
-from spigolature import texts
+from spigolature import periods
 from spigolature.boards import day as board
-from spigolature.days import Commit, Day, Request
+from spigolature.days import Card, Day, Document
 
-DATE = dt.date(2026, 3, 10)
-ITALIAN = texts.load(["it"])
-
-
-def commit(repo="team/app", subject="add a page", minute=0):
-    """Build a commit of the day."""
-    time = dt.datetime(2026, 3, 10, 9, 0, tzinfo=dt.UTC) + dt.timedelta(minutes=minute)
-    return Commit(repo, time, f"{minute:040x}", subject)
+PERIOD = periods.of_day("daily", DATE)
 
 
-def request(number, *did, repo="team/shop", title="add a page"):
-    """Build a pull request of the day."""
-    time = dt.datetime(2026, 3, 10, 9, 0, tzinfo=dt.UTC)
-    return Request(repo, number, title, f"https://github.com/{repo}/pull/{number}", time, time, did)
+def render(**records):
+    """Render the board of a day with some records."""
+    return board.render(PERIOD, make_context(Day(DATE, **records)))
 
 
-def test_the_requests_of_a_day():
-    day = Day(DATE, requests=(request(1, "merged", "opened"), request(2, "opened"), request(3, "reviewed")))
+def test_the_repositories_and_the_list_of_the_commits():
+    commits = (make_commit(), make_commit(subject="fix the page", minute=1), make_commit("me/notes", "write", 2))
 
-    assert board.render(day, ITALIAN) == """---
-cssclasses: [spigolature]
----
+    page = render(commits=commits)
 
-<div class="spigo"><header><h1>Martedì 10 marzo 2026</h1><p>2 PR aperte · 1 PR unita · 1 review</p></header></div>
-
-<div class="spigo"><div class="cards"><section class="card"><h3>PR unite (1)</h3>\
-<div class="item"><a class="external-link" href="https://github.com/team/shop/pull/1">add a page</a>\
-<small>shop#1 · aperta, unita</small></div></section>\
-<section class="card"><h3>PR aperte e review (2)</h3>\
-<div class="item"><a class="external-link" href="https://github.com/team/shop/pull/2">add a page</a>\
-<small>shop#2 · aperta</small></div>\
-<div class="item"><a class="external-link" href="https://github.com/team/shop/pull/3">add a page</a>\
-<small>shop#3 · review</small></div></section></div></div>
-
-> [!spigo-requests]- Tutte le PR (3)
-> <p><b>shop</b></p><ul>
-> <li><a class="external-link" href="https://github.com/team/shop/pull/1">#1 add a page</a></li>
-> <li><a class="external-link" href="https://github.com/team/shop/pull/2">#2 add a page</a></li>
-> <li><a class="external-link" href="https://github.com/team/shop/pull/3">#3 add a page</a></li>
-> </ul>
-"""
-
-
-def test_a_box_shows_five_requests_and_tells_how_many_it_hides():
-    page = board.render(Day(DATE, requests=tuple(request(number, "merged") for number in range(1, 8))), ITALIAN)
-
-    assert "<h3>PR unite (7)</h3>" in page
-    assert page.count('class="item"') == 5
-    assert "<p>Altre 2 nell'elenco sotto.</p>" in page
-
-
-def test_a_title_of_a_request_cannot_add_html():
-    page = board.render(Day(DATE, requests=(request(1, "opened", title="<b>x</b>"),)), ITALIAN)
-
-    assert "<b>x</b>" not in page
-    assert ">&lt;b&gt;x&lt;/b&gt;</a>" in page
-
-
-def test_a_day_with_no_data_from_a_source_does_not_say_that_there_was_no_work():
-    page = board.render(Day(DATE, failed=("github",)), ITALIAN)
-
-    assert "Nessuna attività" not in page
-    assert '<p class="alert">GitHub non ha risposto all\'ultima lettura: qui può mancare qualcosa.</p>' in page
-
-
-def test_the_board_of_a_day():
-    day = Day(DATE, (commit(), commit(subject="fix the page", minute=1), commit("me/notes", "write", 2)))
-
-    assert board.render(day, ITALIAN) == """---
-cssclasses: [spigolature]
----
-
-<div class="spigo"><header><h1>Martedì 10 marzo 2026</h1><p>3 commit · 2 repository</p></header></div>
-
-<div class="spigo"><div class="cards"><section class="card"><h3>Commit per repository</h3>\
-<div class="row"><span title="team/app">app</span><i style="width:100%"></i><b>2</b></div>\
-<div class="row"><span title="me/notes">notes</span><i style="width:50%"></i><b>1</b></div></section></div></div>
-
-> [!spigo-commits]- Commit (3)
+    assert "<p>3 commit · 2 repository</p>" in page
+    assert (
+        '<div class="row"><span title="team/app">app</span><i style="width:100%"></i><b>2</b></div>'
+        '<div class="row"><span title="me/notes">notes</span><i style="width:50%"></i><b>1</b></div>'
+    ) in page
+    assert page.endswith("""> [!spigo-commits]- Commit (3)
 > <p><b>app</b></p><ul>
 > <li>add a page</li>
 > <li>fix the page</li>
@@ -93,55 +33,118 @@ cssclasses: [spigolature]
 > <p><b>notes</b></p><ul>
 > <li>write</li>
 > </ul>
-"""
+""")
 
 
-def test_a_squash_and_its_commit_count_as_one_work():
-    squash = commit(subject="add a page (#12)", minute=1)
-    day = Day(DATE, (commit(), squash, commit(subject="fix", minute=2)))
+def test_the_requests_are_in_two_boxes():
+    page = render(
+        requests=(make_request(1, "merged", "opened"), make_request(2, "opened"), make_request(3, "reviewed"))
+    )
 
-    page = board.render(day, ITALIAN)
+    merged, others = page.index("PR unite (1)"), page.index("PR aperte e review (2)")
+    assert merged < page.index("shop#1 · aperta, unita") < others < page.index("shop#2 · aperta")
+    assert '<a class="external-link" href="https://github.com/team/shop/pull/3">add a page</a>' in page
+    assert "Altre PR" not in page
 
-    assert "<p>2 commit · 1 repository</p>" in page
-    assert "> <li>add a page ×2</li>\n> <li>fix</li>\n" in page
+
+def test_a_box_shows_five_requests_and_the_list_has_only_the_others():
+    page = render(requests=tuple(make_request(number, "merged") for number in range(1, 8)))
+
+    assert "<p>Altre 2 nell'elenco sotto.</p>" in page
+    assert "[!spigo-requests]- Altre PR (2)" in page
+    assert ("#5 add a page" in page, "#6 add a page" in page) == (False, True)
+
+
+def test_the_numbers_of_the_day():
+    page = render(requests=(make_request(1, "merged", hours=3),), usage=(make_usage(cost=1234.5),))
+
+    assert "<b>1</b><span>PR unite</span>" in page
+    assert "<b>3 h</b><span>da apertura a merge</span>" in page
+    assert "<b>1.234 $</b><span>AI a listino</span>" in page
+    assert "review fatte" not in page
+
+
+def test_the_cost_has_its_warning_and_the_name_of_the_account():
+    page = render(usage=(make_usage(),))
+
+    assert "Non è la spesa reale." in page
+    assert "Work 100%" in page
+
+
+def test_the_cards_the_documents_and_the_sessions():
+    page = render(
+        cards=(Card("SHOP-1", "The total", "Done", "https://example.com/1"),),
+        documents=(Document("plans/2026-03-10-new-page", "plan", "draft"),),
+        sessions=(make_session("write <b>"),),
+    )
+
+    assert (
+        '> <li><a class="external-link" href="https://example.com/1">SHOP-1</a> The total <small>Done</small></li>'
+        in page
+    )
+    assert 'href="plans/2026-03-10-new-page">new page</a> <small>plan · draft</small></li>' in page
+    assert "write &lt;b&gt;<small>app</small>" in page
 
 
 def test_a_day_with_no_work_has_only_its_title():
-    assert board.render(Day(DATE), ITALIAN) == """---
-cssclasses: [spigolature]
----
+    page = board.render(PERIOD, make_context())
 
-<div class="spigo"><header><h1>Martedì 10 marzo 2026</h1><p>Nessuna attività trovata.</p></header></div>
-"""
+    assert "<h1>Martedì 10 marzo 2026</h1><p>Nessuna attività trovata.</p>" in page
+    assert page.count('<div class="spigo">') == 1
+
+
+def test_a_day_with_no_data_from_a_source_does_not_say_that_there_was_no_work():
+    page = render(failed=("github",))
+
+    assert "Nessuna attività" not in page
+    assert '<p class="alert">GitHub non ha risposto all\'ultima lettura: qui può mancare qualcosa.</p>' in page
 
 
 def test_two_repositories_with_the_same_short_name_stay_separate():
-    page = board.render(Day(DATE, (commit("a/app"), commit("b/app", minute=1))), ITALIAN)
+    page = render(commits=(make_commit("a/app"), make_commit("b/app", minute=1)))
 
     assert ">a/app</span>" in page
     assert ">b/app</span>" in page
 
 
-@pytest.mark.parametrize(("subject", "shown"), [
-    ("<script>alert(1)</script> & co", "&lt;script&gt;alert(1)&lt;/script&gt; &amp; co"),
-    ("1. close [[note]] #tag *now*", "1. close [[note]] #tag *now*"),
-    ("https://example.com/a_b_c", "https://example.com/a_b_c"),
-])
+@pytest.mark.parametrize(
+    ("subject", "shown"),
+    [
+        ("<script>alert(1)</script> & co", "&lt;script&gt;alert(1)&lt;/script&gt; &amp; co"),
+        ("1. close [[note]] #tag *now*", "1. close [[note]] #tag *now*"),
+        ("https://example.com/a_b_c", "https://example.com/a_b_c"),
+    ],
+)
 def test_a_subject_shows_as_it_is(subject, shown):
-    assert f"\n> <li>{shown}</li>\n" in board.render(Day(DATE, (commit(subject=subject),)), ITALIAN)
+    assert f"\n> <li>{shown}</li>\n" in render(commits=(make_commit(subject=subject),))
 
 
-def test_a_repository_name_cannot_add_html():
-    page = board.render(Day(DATE, (commit('x"><b>y'),)), ITALIAN)
+@pytest.mark.parametrize("text", ["<b>x</b>", 'x"><b>y'])
+def test_no_text_can_add_html(text):
+    page = render(
+        commits=(make_commit(text, text),),
+        requests=(make_request(1, "opened", title=text),),
+        cards=(Card("A-1", text, text, "https://example.com"),),
+        sessions=(make_session(text, text),),
+        usage=(make_usage(project=text),),
+    )
 
-    assert '<span title="x&quot;&gt;&lt;b&gt;y">x&quot;&gt;&lt;b&gt;y</span>' in page
+    assert text not in page
 
 
-def test_the_board_of_a_busy_day_has_at_most_10_kb():
-    commits = [commit(f"team/service-{number % 8}", f"feat(api): add the filter {number} to the list of orders", number)
-               for number in range(80)]
+def test_the_board_of_a_normal_day_has_at_most_16_kb():
+    subject = "feat(api): add the new filter to the list of orders, number"
+    page = render(
+        commits=tuple(make_commit(f"team/service-{number % 6}", f"{subject} {number}", number) for number in range(40)),
+        requests=tuple(make_request(number, "opened", "merged", title=f"{subject} {number}") for number in range(8)),
+        cards=tuple(
+            Card(f"SHOP-{number}", subject, "In Progress", "https://example.com/SHOP-1") for number in range(8)
+        ),
+        sessions=tuple(make_session(f"{subject} {number}", number=number) for number in range(5)),
+        usage=tuple(make_usage(project=f"service-{number}") for number in range(6)),
+    )
 
-    assert len(board.render(Day(DATE, tuple(commits)), ITALIAN).encode()) <= 10 * 1024
+    assert len(page.encode()) <= 16 * 1024
 
 
 def test_the_style_has_at_most_12_kb():

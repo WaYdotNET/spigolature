@@ -4,11 +4,21 @@ import datetime as dt
 import json
 from pathlib import Path
 
-from spigolature.days import Commit, Day, Request
+from spigolature.days import Card, Commit, Day, Document, Request, Session, Usage
 from spigolature.errors import UserError
 from spigolature.files import write_changed
 
 VERSION = 1
+KINDS = {
+    "commits": Commit,
+    "requests": Request,
+    "cards": Card,
+    "sessions": Session,
+    "usage": Usage,
+    "documents": Document,
+}
+TIMES = ("time", "opened", "merged", "updated")
+LISTS = ("did",)
 
 
 def day_path(folder: Path, day: dt.date) -> Path:
@@ -16,53 +26,34 @@ def day_path(folder: Path, day: dt.date) -> Path:
     return folder / "data" / f"{day:%Y}" / f"{day.isoformat()}.json"
 
 
-def commit_record(commit: Commit) -> dict:
-    """Return a commit as JSON values."""
-    return {"repo": commit.repo, "time": commit.time.isoformat(), "sha": commit.sha, "subject": commit.subject}
+def as_json(value: object) -> object:
+    """Return a value of a record as JSON."""
+    return value.isoformat() if isinstance(value, dt.datetime) else value
 
 
-def read_commit(record: dict) -> Commit:
-    """Return a commit from its JSON values."""
-    return Commit(record["repo"], dt.datetime.fromisoformat(record["time"]), record["sha"], record["subject"])
-
-
-def request_record(request: Request) -> dict:
-    """Return a change request as JSON values."""
-    merged = request.merged.isoformat() if request.merged else None
-    return {**vars(request), "opened": request.opened.isoformat(), "merged": merged}
-
-
-def read_request(record: dict) -> Request:
-    """Return a change request from its JSON values."""
-    merged = dt.datetime.fromisoformat(record["merged"]) if record["merged"] else None
-    opened = dt.datetime.fromisoformat(record["opened"])
-    return Request(**{**record, "opened": opened, "merged": merged, "did": tuple(record["did"])})
+def read_record(kind: type, record: dict) -> object:
+    """Return a record from its JSON values."""
+    times = {name: dt.datetime.fromisoformat(record[name]) for name in TIMES if record.get(name)}
+    lists = {name: tuple(record[name]) for name in LISTS if name in record}
+    return kind(**{**record, **times, **lists})
 
 
 def day_record(day: Day) -> dict:
     """Return a day as JSON values."""
-    return {
-        "version": VERSION,
-        "date": day.date.isoformat(),
-        "done": day.done,
-        "failed": day.failed,
-        "commits": list(map(commit_record, day.commits)),
-        "requests": list(map(request_record, day.requests)),
+    records = {
+        name: [{key: as_json(value) for key, value in vars(item).items()} for item in getattr(day, name)]
+        for name in KINDS
     }
+    return {"version": VERSION, "date": day.date.isoformat(), "done": day.done, "failed": day.failed, **records}
 
 
 def read_day(path: Path, day: dt.date) -> Day:
     """Read a data file. Another version can have other keys, so the version comes first."""
-    record = json.loads(path.read_text(encoding="utf-8"))
-    if record["version"] != VERSION:
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if data["version"] != VERSION:
         raise UserError("data_too_new", path=path)
-    return Day(
-        day,
-        commits=tuple(map(read_commit, record["commits"])),
-        requests=tuple(map(read_request, record["requests"])),
-        done=tuple(record["done"]),
-        failed=tuple(record["failed"]),
-    )
+    records = {name: tuple(read_record(kind, item) for item in data.get(name, ())) for name, kind in KINDS.items()}
+    return Day(day, **records, done=tuple(data["done"]), failed=tuple(data["failed"]))
 
 
 def load(folder: Path, day: dt.date) -> Day:
@@ -70,8 +61,18 @@ def load(folder: Path, day: dt.date) -> Day:
     path = day_path(folder, day)
     try:
         return read_day(path, day) if path.exists() else Day(day)
-    except (ValueError, KeyError, TypeError):
+    except ValueError, KeyError, TypeError:
         raise UserError("data_not_valid", path=path) from None
+
+
+def dates(folder: Path) -> list[dt.date]:
+    """Return the days that have a file, the oldest first."""
+    return sorted(dt.date.fromisoformat(path.stem) for path in folder.glob("data/????/????-??-??.json"))
+
+
+def load_all(folder: Path) -> dict[dt.date, Day]:
+    """Read every day that has a file, the oldest first."""
+    return {date: load(folder, date) for date in dates(folder)}
 
 
 def save(folder: Path, day: Day) -> bool:

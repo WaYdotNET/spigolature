@@ -1,0 +1,123 @@
+"""The sums of some days. Every number of a period comes from the day files."""
+
+import datetime as dt
+import statistics
+from collections import Counter
+from collections.abc import Iterable
+from dataclasses import dataclass
+from functools import cache
+
+from spigolature import periods
+from spigolature.days import Card, Day, Document, Request, Usage, all_cards, all_sessions, merge_requests, works
+from spigolature.periods import Period
+
+
+@dataclass(frozen=True)
+class Totals:
+    """The work of a period. A request or a card that is in more than one day counts one time."""
+
+    days: int
+    repos: Counter[str]
+    requests: tuple[Request, ...]
+    cards: tuple[Card, ...]
+    sessions: int
+    usage: tuple[Usage, ...]
+    documents: tuple[Document, ...]
+
+    @property
+    def commits(self) -> int:
+        """Return the number of commits."""
+        return self.repos.total()
+
+    def did(self, action: str) -> list[Request]:
+        """Return the requests with an action of the user."""
+        return [request for request in self.requests if action in request.did]
+
+    @property
+    def cost(self) -> float:
+        """Return the list price of the AI usage."""
+        return sum(item.cost for item in self.usage)
+
+    @property
+    def merge_hours(self) -> float | None:
+        """Return the median time from the opening to the merge, or None with no merge."""
+        times = [request.merged - request.opened for request in self.did("merged") if request.merged and request.opened]
+        return statistics.median(time.total_seconds() / 3600 for time in times) if times else None
+
+    @property
+    def cost_of_merge(self) -> float | None:
+        """Return the AI list price for one merged request, or None when one of the two is missing."""
+        merged = len(self.did("merged"))
+        return self.cost / merged if merged and self.cost else None
+
+
+def has_work(day: Day) -> bool:
+    """Tell if a day has some work of the user. A document alone is not work."""
+    return bool(day.commits or day.requests or day.cards or day.sessions)
+
+
+def best_cards(days: Iterable[Day]) -> tuple[Card, ...]:
+    """Return each card one time, from the last day that knows its title."""
+    cards: dict[str, Card] = {}
+    for day in days:
+        cards.update({card.key: card for card in all_cards(day) if card.title or card.key not in cards})
+    return tuple(cards[key] for key in sorted(cards))
+
+
+def add(days: list[Day]) -> Totals:
+    """Add some days."""
+    repos: Counter[str] = Counter()
+    requests: tuple[Request, ...] = ()
+    for day in days:
+        repos.update({repo: len(subjects) for repo, subjects in works(day).items()})
+        requests = merge_requests(requests, day.requests)
+    return Totals(
+        days=sum(map(has_work, days)),
+        repos=repos,
+        requests=requests,
+        cards=best_cards(days),
+        sessions=sum(len(all_sessions(day)) for day in days),
+        usage=tuple(item for day in days for item in day.usage),
+        documents=tuple(document for day in days for document in day.documents),
+    )
+
+
+class Book:
+    """Every day that has data, and the sums of its periods."""
+
+    def __init__(self, days: dict[dt.date, Day], today: dt.date) -> None:
+        self.days = days
+        self.today = today
+        self.worked = sorted(date for date, day in days.items() if has_work(day))
+        self.totals = cache(self.add_period)
+
+    def add_period(self, period: Period) -> Totals:
+        """Add the days of a period."""
+        return add([self.days[date] for date in period.days if date in self.days])
+
+    def is_open(self, period: Period) -> bool:
+        """Tell if a period is not complete."""
+        return period.last >= self.today
+
+    def has(self, period: Period) -> bool:
+        """Tell if a period has work."""
+        return any(period.first <= date <= period.last for date in self.worked)
+
+    def near(self, period: Period, step: int) -> Period | None:
+        """Return the nearest period with work, before (-1) or after (1)."""
+        dates = [date for date in self.worked if (date < period.first if step < 0 else date > period.last)]
+        return periods.of_day(period.kind, max(dates) if step < 0 else min(dates)) if dates else None
+
+    def history(self, period: Period, number: int) -> list[Totals]:
+        """Return the sums of a period and of the ones before it, the oldest first. A day off is not in the history."""
+        found = [period]
+        while len(found) < number and (previous := self.previous(found[0])):
+            found.insert(0, previous)
+        return [self.totals(item) for item in found]
+
+    def previous(self, period: Period) -> Period | None:
+        """Return the period before, or None before the first day with work."""
+        if period.kind == periods.DAILY:
+            return self.near(period, -1)
+        found = periods.before(period)
+        return found if self.worked and found.last >= self.worked[0] else None

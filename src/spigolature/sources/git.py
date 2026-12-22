@@ -5,7 +5,6 @@ import os
 import subprocess
 from collections.abc import Iterator, Sequence
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
 from fnmatch import fnmatchcase
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -13,6 +12,7 @@ from zoneinfo import ZoneInfo
 from spigolature.config import GitConfig
 from spigolature.days import Commit, without_repeats
 from spigolature.errors import UserError
+from spigolature.sources import Answer, Scope, Source
 
 FIELD = "\x1f"
 TIMEOUT = 120
@@ -26,15 +26,6 @@ LOG = (
     "--regexp-ignore-case",
     f"--pretty=tformat:%H{FIELD}%at{FIELD}%s",
 )
-
-
-@dataclass(frozen=True)
-class Scan:
-    """The answer of the git source."""
-
-    commits: list[Commit]
-    repos: int
-    failed: list[Path]
 
 
 def is_excluded(path: Path, patterns: Sequence[str]) -> bool:
@@ -117,11 +108,16 @@ def read_commits(logs: dict[str, list[list[str]] | None], timezone: ZoneInfo) ->
     )
 
 
-def collect(config: GitConfig, since: dt.datetime, timezone: ZoneInfo) -> Scan:
-    """Read the commits from a moment. A rebase can also give a commit with an older author time."""
-    repos = find_repos(config)
-    commands = [log_command(path, config.authors, since) for path in repos.values()]
+def collect(scope: Scope) -> Answer:
+    """Read the commits. A rebase can also give a commit with an older author time."""
+    config = scope.config
+    repos = find_repos(config.git)
+    commands = [log_command(path, config.git.authors, scope.start) for path in repos.values()]
     with ThreadPoolExecutor() as pool:
         logs = dict(zip(repos, pool.map(read_log, commands), strict=True))
-    failed = [repos[name] for name, log in logs.items() if log is None]
-    return Scan(read_commits(logs, timezone), len(repos), failed)
+    commits = read_commits(logs, config.timezone)
+    warnings = [("git_repo_failed", {"path": repos[name]}) for name, log in logs.items() if log is None]
+    return Answer({"commits": [(commit.time.date(), commit) for commit in commits]}, warnings)
+
+
+SOURCE = Source("git", lambda config: True, collect, always=True)

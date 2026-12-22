@@ -1,0 +1,184 @@
+"""The live data and the home."""
+
+import datetime as dt
+
+import pytest
+from conftest import NOW
+from factories import DATE, ITALIAN, make_commit, make_context, make_request, make_session, make_usage
+
+from spigolature import live
+from spigolature.boards import home
+from spigolature.boards.home import Home
+from spigolature.days import Day, Document
+from spigolature.errors import SourceError
+from spigolature.live import OpenCard, OpenRequest, Part
+
+MOMENT = dt.datetime.fromisoformat(NOW)
+YESTERDAY = DATE - dt.timedelta(days=1)
+
+
+def days_ago(number):
+    """Return a moment before now."""
+    return MOMENT - dt.timedelta(days=number)
+
+
+def open_request(number=1, opened=3, updated=1, **changes):
+    """Build an open request."""
+    values = {"repo": "team/shop", "title": f"title {number}", "url": f"https://example.com/{number}", "author": "bob"}
+    return OpenRequest(number=number, opened=days_ago(opened), updated=days_ago(updated), **{**values, **changes})
+
+
+def open_card(person="Bob", updated=1):
+    """Build a card in progress."""
+    return OpenCard("SHOP-1", "The total", "In Progress", "https://example.com/c", person, days_ago(updated))
+
+
+def render(boxes, records=None, *days):
+    """Render a home with some live data."""
+    parts = {("github", box): Part(MOMENT, found) for box, found in (records or {}).items()}
+    return home.render(boxes, Home(make_context(*days), parts, MOMENT))
+
+
+@pytest.mark.parametrize(
+    ("changes", "step"),
+    [
+        ({"approved": True}, "ready"),
+        ({"approved": True, "problem": "conflict"}, "broken"),
+        ({"approved": True, "checks_run": True}, "waiting"),
+        ({"approved": True, "draft": True}, "draft"),
+        ({"approved": True, "updated": 31}, "ready"),
+        ({"updated": 31}, "stale"),
+        ({"updated": 30}, "waiting"),
+        ({"problem": "checks"}, "broken"),
+        ({}, "waiting"),
+    ],
+)
+def test_what_a_request_needs_to_go_on(changes, step):
+    assert open_request(**changes).step(MOMENT) == step
+
+
+def test_the_oldest_review_is_first_and_the_ones_of_the_team_are_only_a_number():
+    page = render(
+        ["reviews"], {"reviews": [open_request(1, 3), open_request(2, 9), open_request(3, 20, for_team=True)]}
+    )
+
+    assert page.index("title 2") < page.index("title 1")
+    assert "title 3" not in page
+    assert "<b>2</b><span>Review da fare</span><small>chieste a te, altre 1 al team</small>" in page
+
+
+def test_a_review_with_no_news_for_two_weeks_does_not_wait():
+    assert "title 1" not in render(["reviews"], {"reviews": [open_request(1, 40, 15)]})
+
+
+def test_the_requests_to_merge_and_to_repair():
+    found = [open_request(1, approved=True), open_request(2, problem="conflict"), open_request(3)]
+
+    page = render(["changes"], {"open": found})
+
+    assert "title 1</a><small>shop#1 · ultima novità: 1 g</small>" in page
+    assert "title 2</a><small>shop#2 · conflitto · 1 g</small>" in page
+    assert "title 3" not in page
+    assert "3 PR tue aperte" in page
+
+
+def test_an_empty_home_has_no_empty_box():
+    assert render(list(home.SMALL) + list(home.WIDE)).count('<div class="spigo">') == 1
+
+
+def test_the_order_of_the_boxes_is_the_one_of_the_config():
+    days = [Day(YESTERDAY, commits=(make_commit(date=YESTERDAY),), usage=(make_usage(),))]
+
+    first, second = (render(boxes, None, *days) for boxes in (["ai", "last_day"], ["last_day", "ai"]))
+
+    assert first.index("di listino") < first.index("per lo stand-up")
+    assert second.index("di listino") > second.index("per lo stand-up")
+
+
+def test_the_last_day_is_the_last_one_with_work():
+    friday = dt.date(2026, 3, 6)
+    work = Day(
+        friday, commits=(make_commit(date=friday),), requests=(make_request(4, "merged"),), sessions=(make_session(),)
+    )
+
+    page = render(["last_day"], None, work, Day(YESTERDAY))
+
+    assert "venerdì 6</a> · per lo stand-up" in page
+    assert "<p>1 commit · 1 PR unita · 1 sessione AI</p>" in page
+
+
+def test_the_team_shows_the_cards_of_each_person():
+    page = render(["team"], {"team": [open_card("Bob"), open_card("Bob"), open_card("")]})
+
+    assert "Team: 3 card in corso" in page
+    assert '<span>Bob</span><i style="width:100%"></i><b>2</b>' in page
+    assert "<span>senza assegnatario</span>" in page
+
+
+def test_the_documents_in_progress():
+    found = (
+        Document("p/2026-03-09-new-page", "plan", "in-progress"),
+        Document("p/2026-03-09-old", "spec", "implemented"),
+    )
+
+    page = render(["documents"], None, Day(YESTERDAY, documents=found))
+
+    assert "1 documenti in corso" in page
+    assert ">new page</a><small>plan</small>" in page
+    assert "old" not in page
+
+
+def test_the_map_has_a_link_for_each_day_with_data():
+    page = render(["year"], None, Day(YESTERDAY, commits=(make_commit(date=YESTERDAY),)))
+
+    assert "1 giorni di lavoro nel 2026" in page
+    assert page.count('class="internal-link l1"') == 1
+    assert page.count("<i></i>") == 364
+
+
+def test_the_trends_compare_the_last_seven_days_with_the_weeks_before():
+    days = [
+        Day(date, requests=tuple(make_request(100 * week + number, "merged") for number in range(count)))
+        for week, count in ((0, 4), (1, 2), (2, 2))
+        for date in [YESTERDAY - dt.timedelta(days=7 * week)]
+    ]
+
+    assert '<b>4</b><span>PR unite</span><small class="good">↑ di solito 1</small>' in render(["trends"], None, *days)
+
+
+# ---------------------------------------------------------------- cache
+
+KEY = ("github", "open")
+
+
+def test_the_cache_gives_back_the_same_data(tmp_path):
+    data = {KEY: Part(MOMENT, [open_request()]), ("jira", "cards"): Part(MOMENT, [open_card()], failed=True)}
+
+    live.save(tmp_path / "live.json", data)
+
+    assert live.load(tmp_path / "live.json") == data
+
+
+@pytest.mark.parametrize("text", ["", "{", "[1]", '[{"source": "x"}]'])
+def test_a_broken_cache_is_empty(tmp_path, text):
+    (tmp_path / "live.json").write_text(text)
+
+    assert live.load(tmp_path / "live.json") == {}
+
+
+def test_a_source_that_fails_keeps_its_last_good_answer_and_the_home_says_it():
+    old = {KEY: Part(days_ago(1), [open_request()])}
+
+    new = live.refresh(old, {KEY: SourceError("no network")}, MOMENT)
+
+    assert new == {KEY: Part(days_ago(1), [open_request()], failed=True)}
+    page = home.render(["changes"], Home(make_context(), new, MOMENT))
+    assert "GitHub non risponde: vedi gli ultimi dati buoni." in page
+    assert "dati del 09/03 alle 18:00" in page
+
+
+def test_the_words_of_the_live_data_are_in_the_language_files():
+    keys = [f"problem_{name}" for name in (live.CONFLICT, live.CHANGES, live.CHECKS)]
+    keys += [f"step_{step}_short" for step in live.STEPS]
+
+    assert all(key in ITALIAN.words for key in keys)
