@@ -9,9 +9,12 @@ from spigolature import texts
 from spigolature.errors import UserError
 
 DEFAULT_PATH = Path("~/.config/spigolature/config.toml").expanduser()
-TOP = {"vault": str, "languages": list, "timezone": str, "git": dict}
+TOP = {"vault": str, "languages": list, "timezone": str, "git": dict, "github": dict}
 GIT = {"roots": list, "authors": list, "exclude": list}
-CAN_BE_EMPTY = {"git.exclude"}
+GITHUB = {"enabled": bool}
+EMPTY = ("", [], {})
+# The keys that the user can leave out.
+DEFAULTS = {"git.exclude": [], "github": {"enabled": False}}
 
 
 @dataclass(frozen=True)
@@ -31,6 +34,7 @@ class Config:
     languages: tuple[str, ...]
     timezone: ZoneInfo
     git: GitConfig
+    github: bool
 
 
 def read_table(path: Path) -> dict:
@@ -49,12 +53,18 @@ def has_type(value: object, kind: type) -> bool:
     return isinstance(value, kind) and all(isinstance(item, str) and item for item in items)
 
 
+def check_can_be_empty(name: str) -> None:
+    """Stop when the user must give a value."""
+    if name not in DEFAULTS:
+        raise UserError("config_empty", name=name)
+
+
 def checked_value(name: str, value: object, kind: type) -> object:
     """Return a value, or stop when its type is wrong or when it is empty."""
     if not has_type(value, kind):
         raise UserError(f"config_not_{kind.__name__}", name=name)
-    if not value and name not in CAN_BE_EMPTY:
-        raise UserError("config_empty", name=name)
+    if value in EMPTY:
+        check_can_be_empty(name)
     return value
 
 
@@ -62,14 +72,15 @@ def check_names(names: set[str], known: set[str]) -> None:
     """Stop at a missing key, and at an unknown one, because it can be a typing mistake."""
     for name in sorted(names - known):
         raise UserError("config_unknown", name=name)
-    for name in sorted(known - names - CAN_BE_EMPTY):
+    for name in sorted(known - names - DEFAULTS.keys()):
         raise UserError("config_no_key", name=name)
 
 
 def checked_table(table: dict, kinds: dict[str, type], prefix: str = "") -> dict:
     """Return a table with the name and the type of every key checked."""
     check_names({prefix + name for name in table}, {prefix + name for name in kinds})
-    return {name: checked_value(prefix + name, table.get(name, []), kind) for name, kind in kinds.items()}
+    full = {name: table.get(name, DEFAULTS.get(prefix + name)) for name in kinds}
+    return {name: checked_value(prefix + name, full[name], kind) for name, kind in kinds.items()}
 
 
 def folder(name: str, value: str) -> Path:
@@ -114,6 +125,7 @@ def load(path: Path) -> Config:
         languages=tuple(table["languages"]),
         timezone=zone(table["timezone"]),
         git=git_config(table["git"]),
+        github=checked_table(table["github"], GITHUB, "github.")["enabled"],
     )
 
 

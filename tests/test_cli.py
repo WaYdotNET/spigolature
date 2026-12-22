@@ -34,6 +34,8 @@ def test_a_broken_repository_gives_a_warning_and_the_run_continues(config_file, 
     ({"extra": "colour = 1"}, "la voce «colour» della configurazione non esiste"),
     ({"exclude": "[]\nroot = []"}, "la voce «git.root» della configurazione non esiste"),
     ({"vault": '"x'}, "non è un file TOML valido"),
+    ({"after": '[github]\nenabled = "yes"'}, "la voce «github.enabled» della configurazione deve essere true o false"),
+    ({"after": "[github]\ntoken = 1"}, "la voce «github.token» della configurazione non esiste"),
 ])
 def test_a_wrong_config_stops_before_the_first_write(config_file, vault, capsys, changes, message):
     code = main(["run", "--config", str(config_file(**changes))])
@@ -41,6 +43,16 @@ def test_a_wrong_config_stops_before_the_first_write(config_file, vault, capsys,
     assert code == 1
     assert message in capsys.readouterr().err.replace("is not a valid TOML file", "non è un file TOML valido")
     assert list(vault.iterdir()) == []
+
+
+def test_a_source_that_fails_gives_a_warning_with_the_reason(config_file, github, capsys):
+    github.fail("own", "To get started with GitHub CLI, please run: gh auth login")
+
+    assert main(["run", "--config", str(config_file(after="[github]\nenabled = true"))]) == 0
+    assert capsys.readouterr().err == (
+        "Attenzione: GitHub non ha risposto (To get started with GitHub CLI, please run: gh auth login). "
+        "I dati già salvati restano.\n"
+    )
 
 
 def test_a_missing_config_tells_where_it_goes(tmp_path, capsys):

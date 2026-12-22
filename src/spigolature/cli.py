@@ -27,12 +27,22 @@ def arguments(argv: Sequence[str] | None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
+def warnings(report: scan.Report, words: texts.Texts) -> list[str]:
+    """Return a message for each thing that the scan did not read."""
+    repos = [words.say("git_repo_failed", path=path) for path in report.broken_repos]
+    sources = [
+        words.say("source_failed", source=words.say(f"source_{name}"), reason=reason)
+        for name, reason in report.failures.items()
+    ]
+    return repos + sources
+
+
 def run_scan(path: Path, words: texts.Texts) -> None:
     """Run one scan and tell what it did."""
     settings = config.load(path)
     report = scan.run(settings, dt.datetime.now(settings.timezone).date())
-    for repo in report.failed:
-        print(words.say("warning", text=words.say("git_repo_failed", path=repo)), file=sys.stderr)
+    for warning in warnings(report, words):
+        print(words.say("warning", text=warning), file=sys.stderr)
     print(words.say("run_done", days=report.days, repos=words.count("repos", report.repos), files=report.files))
 
 
