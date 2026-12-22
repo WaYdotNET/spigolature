@@ -2,7 +2,9 @@
 name = "spigolature"
 version = "0.1.0"
 description = "Work dashboards for Obsidian, from the traces that the work already leaves."
+readme = "README.md"
 license = "MIT"
+license-files = ["LICENSE"]
 authors = [{ name = "Carlo Bertini" }]
 requires-python = ">=3.15"
 dependencies = []
@@ -17,6 +19,8 @@ classifiers = [
 
 [project.urls]
 Homepage = "https://github.com/WaYdotNET/spigolature"
+Issues = "https://github.com/WaYdotNET/spigolature/issues"
+Changelog = "https://github.com/WaYdotNET/spigolature/blob/main/CHANGELOG.md"
 
 [project.scripts]
 spigolature = "spigolature.cli:run"

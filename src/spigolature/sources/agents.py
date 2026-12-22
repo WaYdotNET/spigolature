@@ -42,7 +42,10 @@ class Place:
 
 @dataclass(frozen=True)
 class Reply:
-    """One answer of a model. `cost` is None when the tool does not write it."""
+    """One answer of a model. `cost` is None when the tool does not write it.
+
+    `long_cache` has the tokens of `cache_write` that stay in the cache for one hour. They cost two times the input.
+    """
 
     id: str
     time: str
@@ -50,6 +53,7 @@ class Reply:
     tokens: Tokens
     cost: float | None
     place: Place
+    long_cache: int = 0
 
 
 type Found = Iterator[tuple[dict, Place]]
@@ -108,14 +112,18 @@ def list_prices_date() -> str:
     return tomllib.loads(PRICES_FILE.read_text(encoding="utf-8"))["date"]
 
 
+def dollars(tokens: Iterable[int], prices: Iterable[float]) -> float:
+    """Return the price of some tokens. The list has the price of one million."""
+    return sum(number * price for number, price in zip(tokens, prices, strict=True)) / 1e6
+
+
 def price(reply: Reply, prices: dict[str, list[float]]) -> float:
     """Return the list price of an answer. A model with no price gives zero, and the answer has a warning for it."""
     if reply.cost is not None:
         return reply.cost
-    return (
-        sum(tokens * dollars for tokens, dollars in zip(reply.tokens, prices.get(reply.model, NO_PRICE), strict=True))
-        / 1e6
-    )
+    price_of = Tokens(*prices.get(reply.model, NO_PRICE))
+    more = 2 * price_of.input - price_of.cache_write
+    return dollars((*reply.tokens, reply.long_cache), (*price_of, more))
 
 
 # ---------------------------------------------------------------- records

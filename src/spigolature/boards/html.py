@@ -26,9 +26,8 @@ def link(url: str, content: str, css: str = "") -> str:
 
 def note_link(path: str, content: str, css: str = "", hint: str = "") -> str:
     """Return a link to a note of the vault around some HTML."""
-    target = escape(path)
     title = f' title="{escape(hint)}"' if hint else ""
-    return f'<a class="{f"internal-link {css}".strip()}" data-href="{target}" href="{target}"{title}>{content}</a>'
+    return f'<a class="{f"internal-link {css}".strip()}" href="{escape(path)}"{title}>{content}</a>'
 
 
 def item(content: str, note: str) -> str:

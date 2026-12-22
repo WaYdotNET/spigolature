@@ -50,12 +50,13 @@ def test_the_links_to_the_periods_with_work_on_the_two_sides():
 
 
 @pytest.mark.parametrize(
-    ("kind", "has_lists"), [("weekly", True), ("monthly", True), ("quarterly", False), ("yearly", False)]
+    ("kind", "lists"),
+    [("weekly", (True, True)), ("monthly", (True, False)), ("quarterly", (False, False)), ("yearly", (False, False))],
 )
-def test_only_the_short_periods_have_the_lists(kind, has_lists):
+def test_only_the_short_periods_have_the_lists(kind, lists):
     page = render(kind, week_day(0, 1, cards=(Card("SHOP-1"),)))
 
-    assert ("[!spigo-requests]- PR (1)" in page, "[!spigo-cards]- Card (1)" in page) == (has_lists, has_lists)
+    assert ("[!spigo-requests]- PR (1)" in page, "[!spigo-cards]- Card (1)" in page) == lists
 
 
 def test_the_open_documents():
