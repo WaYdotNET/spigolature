@@ -15,7 +15,8 @@ def replace(path: Path, content: bytes) -> None:
 
 def write_changed(path: Path, text: str) -> bool:
     """Write a file when its content is new, and tell if it did."""
-    content = text.encode("utf-8")
+    # A link stays a link: the change goes in the file that it points to.
+    path, content = path.resolve(), text.encode("utf-8")
     changed = not path.exists() or path.read_bytes() != content
     if changed:
         replace(path, content)

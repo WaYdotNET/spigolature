@@ -82,5 +82,6 @@ def render(period: Period, context: Context) -> str:
             tiles(period, context),
             html.cards(boxes),
             *lists(period, totals, context.texts),
+            context.reviews.get(period.label, ""),
         ]
     )

@@ -11,13 +11,13 @@ from spigolature.cli import main
 
 def test_a_run_tells_what_it_did(config_file, capsys):
     assert main(["run", "--config", str(config_file())]) == 0
-    assert capsys.readouterr().out == "Letti 7 giorni. File scritti: 20.\n"
+    assert capsys.readouterr().out == "Letti 7 giorni. File scritti: 21.\n"
 
 
 def test_the_messages_use_the_first_language(config_file, capsys):
     main(["run", "--config", str(config_file(languages='["en", "it"]'))])
 
-    assert capsys.readouterr().out == "Read 7 days. Files written: 20.\n"
+    assert capsys.readouterr().out == "Read 7 days. Files written: 21.\n"
 
 
 def test_a_broken_repository_gives_a_warning_and_the_run_continues(config_file, works, capsys):
@@ -112,7 +112,7 @@ def test_a_live_run_with_new_data_does_nothing(live):
     live("--by", "omp")
     live("--by", "claude")
 
-    assert runs() == ["omp: Letti 7 giorni. File scritti: 20."]
+    assert runs() == ["omp: Letti 7 giorni. File scritti: 21."]
 
 
 def test_a_live_run_with_old_data_works_again(live):
@@ -147,7 +147,7 @@ def test_a_detached_run_returns_at_once_and_its_scan_works_in_the_background(liv
     while not runs() and time.time() < end:
         time.sleep(0.1)
 
-    assert runs() == ["omp: Letti 7 giorni. File scritti: 20."]
+    assert runs() == ["omp: Letti 7 giorni. File scritti: 21."]
 
 
 def test_a_live_run_leaves_out_the_slow_sources(config_file, monkeypatch):

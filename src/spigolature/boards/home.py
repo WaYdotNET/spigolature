@@ -12,6 +12,7 @@ from spigolature.boards import html, parts, trends
 from spigolature.boards.parts import Context
 from spigolature.boards.period import OPEN
 from spigolature.days import Document
+from spigolature.links import REPORT
 from spigolature.live import BROKEN, READY, STALE, Live, OpenCard, OpenRequest
 from spigolature.periods import ONE_DAY, Period
 from spigolature.texts import Texts
@@ -69,7 +70,8 @@ def tabs(home: Home) -> str:
     links, day = home.context.links, home.today
     targets = {kind: links.target(periods.of_day(kind, day)) for kind in periods.KINDS}
     items = [html.note_link(target, html.text(home.say(f"tab_{kind}"))) for kind, target in targets.items()]
-    return f"<nav>{''.join(items)}</nav>"
+    report = html.note_link(REPORT, html.text(home.say("tab_report")))
+    return f"<nav>{''.join(items)}{report}</nav>"
 
 
 def data_time(home: Home) -> str:
@@ -135,7 +137,8 @@ def card_number(home: Home) -> str:
     """Return the number of cards in progress."""
     cards = home.records("cards") or []
     still = sum(home.age(card.updated) > ACTIVE_DAYS for card in cards)
-    return number("purple", len(cards), home.say("cards_now"), home.say("cards_still", n=still, days=ACTIVE_DAYS))
+    detail = home.say("cards_still", n=still, days=ACTIVE_DAYS) if still else ""
+    return number("purple", len(cards), home.say("cards_now"), detail)
 
 
 def request_rows(requests: Sequence[OpenRequest], note: Callable[[OpenRequest], str]) -> list[str]:

@@ -40,13 +40,6 @@ class Trend:
         return self.now / self.usual - 1
 
 
-def hours(value: float, texts: Texts) -> str:
-    """Return a time in minutes, hours or days."""
-    if value < 1:
-        return texts.say("minutes", n=round(value * 60))
-    return texts.say("hours", n=round(value)) if value < 48 else texts.say("days", n=round(value / 24))
-
-
 def trends_of(history: list[Totals], texts: Texts) -> list[Trend]:
     """Return the trends of some periods."""
 
@@ -56,7 +49,7 @@ def trends_of(history: list[Totals], texts: Texts) -> list[Trend]:
     whole = "{:.0f}".format
     return [
         Trend("trend_merged", "green", count("merged"), whole, MORE),
-        Trend("trend_hours", "yellow", [item.merge_hours for item in history], lambda value: hours(value, texts), LESS),
+        Trend("trend_hours", "yellow", [item.merge_hours for item in history], texts.duration, LESS),
         Trend("trend_reviews", "pink", count("reviewed"), whole, MORE),
         Trend("trend_cards", "purple", [len(item.cards) for item in history], whole),
         Trend("trend_cost", "cyan", [item.cost or None for item in history], texts.money),

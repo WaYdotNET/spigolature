@@ -32,6 +32,12 @@ class Texts:
         signs = str.maketrans({",": self.words["thousands"], ".": self.words["decimal"]})
         return self.say("money", amount=amount.translate(signs))
 
+    def duration(self, hours: float) -> str:
+        """Return a time in minutes, hours or days."""
+        if hours < 1:
+            return self.say("minutes", n=round(hours * 60))
+        return self.say("hours", n=round(hours)) if hours < 48 else self.say("days", n=round(hours / 24))
+
     def date_words(self, period: Period) -> dict[str, object]:
         """Return the words of the dates of a period, for its name."""
         first, last, months = period.first, period.last, self.words["months"]
