@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 
 import pytest
+from conftest import Repo
 from factories import ITALIAN
 
 from spigolature import config, obsidian, setup, terminal
@@ -122,6 +123,30 @@ def test_the_setup_writes_a_config_that_works(user, vault, works, template, tmp_
     assert found.notes["daily"].folder == "Diary"
     assert obsidian.is_style_on(vault)
     assert template.read_text() == "![[Spigolature/boards/daily/{{date:YYYY-MM-DD}}]]\n\n# My day\n"
+
+
+def test_the_setup_asks_which_repositories_are_for_work(user, vault, works, tmp_path):
+    for name, owner in (("company/api", "Acme"), ("company/web", "Acme"), ("mine/site", "ada")):
+        repo = Repo(works / name)
+        repo.git("remote", "add", "origin", f"git@github.com:{owner}/{name.partition('/')[2]}.git")
+    work, personal = [SPACE, ENTER], [ENTER]
+    user([ENTER, *work, *personal, *LISTS[1:]], [str(vault), *questions(works, "sì", "no")])
+    path = tmp_path / "config.toml"
+
+    assert setup.run(path, ITALIAN)
+
+    found = config.load(path)
+    assert found.groups == {"Lavoro": ("company", "acme", "cards"), "Progetti personali": ("mine", "ada", "*")}
+    assert found.opens == "Lavoro"
+
+
+def test_with_no_work_there_are_no_groups(user, vault, works, tmp_path):
+    Repo(works / "mine/site")
+    user([ENTER, ENTER, *LISTS[1:]], [str(vault), *questions(works, "sì", "no")])
+
+    assert setup.run(tmp_path / "config.toml", ITALIAN)
+
+    assert config.load(tmp_path / "config.toml").groups == {}
 
 
 def test_a_no_changes_nothing(user, vault, works, template, tmp_path):

@@ -61,10 +61,15 @@ def trends_of(history: list[Totals], texts: Texts) -> list[Trend]:
     ]
 
 
+def solid(trend: Trend, history: Sequence[Totals]) -> list[bool]:
+    """Tell which values come from enough things."""
+    counts = [len(totals.did("merged")) for totals in history] if trend.name in OF_MERGES else trend.values
+    return [bool(value) and count >= ENOUGH for value, count in zip(trend.values, counts, strict=True)]
+
+
 def is_enough(trend: Trend, pair: Sequence[Totals]) -> bool:
     """Tell if the two values of a change come from enough things."""
-    counts = [len(totals.did("merged")) for totals in pair] if trend.name in OF_MERGES else trend.values
-    return all(trend.values) and min(counts) >= ENOUGH
+    return all(solid(trend, pair))
 
 
 def judgment(trend: Trend) -> str:
@@ -88,6 +93,11 @@ def change(trend: Trend, texts: Texts, judged: bool) -> str:
     return judged_change(trend, usual) if judged else f"<small>{usual}</small>"
 
 
+def has_history(trend: Trend) -> bool:
+    """Tell if a number has more than one value to compare."""
+    return sum(map(bool, trend.values)) > 1
+
+
 def columns(trend: Trend) -> str:
     """Return a small column for each value."""
     top = max((value for value in trend.values if value), default=1)
@@ -95,7 +105,7 @@ def columns(trend: Trend) -> str:
         f'<i style="height:{max((value or 0) / top, 0.03):.0%}" title="{escape(trend.show(value or 0))}"></i>'
         for value in trend.values
     )
-    return f'<div class="columns">{"".join(bars)}</div>' if len(trend.values) > 1 else ""
+    return f'<div class="columns">{"".join(bars)}</div>'
 
 
 def tile(trend: Trend, texts: Texts, judged: bool) -> str:
@@ -104,7 +114,7 @@ def tile(trend: Trend, texts: Texts, judged: bool) -> str:
         return ""
     value = trend.show(trend.now) if trend.now is not None else "–"
     words = f"<span>{text(texts.say(trend.name))}</span>{change(trend, texts, judged)}"
-    return f'<div class="tile {trend.tone}"><b>{value}</b>{words}{columns(trend)}</div>'
+    return f'<div class="tile {trend.tone}"><b>{value}</b>{words}{columns(trend) if has_history(trend) else ""}</div>'
 
 
 def tiles(shown: Iterable[Trend], texts: Texts, judged: bool) -> str:

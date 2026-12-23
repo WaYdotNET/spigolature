@@ -47,6 +47,7 @@ KEYS: dict[str, tuple[type, object]] = {
     "ai.sources": (list, []),
     "ai.accounts": (dict, {}),
     "groups": (Lists, {}),
+    "report.opens": (str, ""),
     "documents.folders": (list, []),
     "documents.type_key": (str, "type"),
     "documents.status_key": (str, "status"),
@@ -114,6 +115,7 @@ class Config:
     agents: tuple[str, ...]
     accounts: dict[str, str]
     groups: Groups
+    opens: str
     documents: DocumentsConfig
     boxes: tuple[str, ...]
     refresh: RefreshConfig
@@ -302,6 +304,7 @@ def load(path: Path) -> Config:
         agents=choices("ai.sources", values["ai.sources"], AGENTS),
         accounts=values["ai.accounts"],
         groups={name: tuple(patterns) for name, patterns in values["groups"].items()},
+        opens=choices("report.opens", [values["report.opens"]], ("", *values["groups"]))[0],
         documents=documents_config(values, vault),
         boxes=choices("home.boxes", values["home.boxes"], BOXES),
         refresh=refresh_config(values),

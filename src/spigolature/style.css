@@ -48,6 +48,7 @@
 .spigo .cyan { --tone: var(--color-cyan); }
 .spigo .blue { --tone: var(--color-blue); }
 .spigo .red { --tone: var(--color-red); }
+.spigo .orange { --tone: var(--color-orange); }
 .spigo .muted { --tone: var(--text-faint); }
 .spigo small.good { color: var(--color-green); }
 .spigo small.bad { color: var(--color-red); }
@@ -69,7 +70,7 @@
   font-size: 1.15em;
   color: var(--text-normal);
 }
-.spigo h2 small {
+:is(.spigo h2, .spigo h3) small {
   font-weight: normal;
 }
 .spigo h2 ~ p {
@@ -99,6 +100,11 @@
   border-radius: 99px;
   color: var(--text-muted);
 }
+.spigo nav .here {
+  border-color: var(--tone);
+  color: var(--text-normal);
+  font-weight: bold;
+}
 .spigo nav a:hover {
   border-color: var(--tone);
   color: var(--text-normal);
@@ -125,20 +131,21 @@
 .spigo .tile > :not(.columns) {
   grid-column: 1;
 }
-.spigo .tile b {
+.spigo .tile > b:first-child {
+  grid-column: 1 / -1;
   font-size: 2em;
   line-height: 1.2;
   white-space: nowrap;
   color: var(--tone);
 }
 .spigo .columns {
-  grid-area: 1 / 2 / span 3;
+  grid-area: 2 / 2 / span 2;
   align-self: end;
   display: flex;
   align-items: end;
   gap: 3px;
   width: 56px;
-  height: 48px;
+  height: 42px;
 }
 .spigo .columns i {
   flex: 1;
@@ -171,6 +178,78 @@
   margin-bottom: 8px;
   font-size: 1.05em;
   color: var(--text-normal);
+}
+
+/* The numbers of some years together: the names on the left, a group of bars for each year on the right. */
+.spigo .cards:has(.movement, .verdicts) {
+  grid-template-columns: 1fr;
+}
+@container (min-width: 900px) {
+  .spigo .cards:has(.movement):has(.verdicts) {
+    grid-template-columns: 2fr 3fr;
+  }
+}
+.spigo :is(.line, .lines div) {
+  padding: 2px 0;
+}
+.spigo .line {
+  font-size: 0.92em;
+}
+.spigo header.of-year {
+  margin: 0 0 6px;
+}
+.spigo .of-year h1 {
+  font-size: 1.5em;
+}
+.spigo .movement {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+}
+.spigo .movement .lines {
+  flex: 3 1 260px;
+}
+.spigo .movement .lines i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 8px;
+  border-radius: 3px;
+}
+.spigo .movement i {
+  background: var(--tone);
+}
+.spigo .movement .bars {
+  flex: 2 1 200px;
+  display: flex;
+  gap: 16px;
+}
+.spigo .bars div {
+  flex: 1;
+  text-align: center;
+  color: var(--text-muted);
+}
+.spigo .bars p {
+  display: flex;
+  align-items: end;
+  gap: 3px;
+  height: 120px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--line);
+}
+.spigo .bars i {
+  flex: 1;
+  border-radius: 2px 2px 0 0;
+}
+.spigo .verdicts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 10px;
+}
+.spigo .card.verdict {
+  padding: 10px 14px;
+  border: 1px solid color-mix(in srgb, var(--tone) 35%, transparent);
+  background: color-mix(in srgb, var(--tone) 10%, var(--background-primary));
 }
 
 /* A number in the years: a column and a value for each year, and four small columns for its quarters. */
@@ -341,6 +420,44 @@
 }
 .spigo td:nth-child(2) {
   font-weight: bold;
+}
+
+/* On paper: no closed lists and no links to other pages, the same colors, and no box on two pages. */
+@media print {
+  .spigo {
+    font-size: 11px;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .callout[data-callout^="spigo-"],
+  .spigo nav {
+    display: none;
+  }
+  .spigo :is(.card, .tile) {
+    break-inside: avoid;
+  }
+  .spigo h2 {
+    break-after: avoid;
+  }
+  .spigo h2.sheet {
+    break-before: page;
+  }
+  .spigo .bars p {
+    height: 90px;
+  }
+  .spigo .cards:has(.growth) {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+  .spigo .card {
+    padding: 8px 12px;
+  }
+  .spigo .growth .whole {
+    height: 48px;
+  }
+  .spigo .growth .whole ~ .parts {
+    height: 20px;
+  }
 }
 
 /* The closed lists under a board. */

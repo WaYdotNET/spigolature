@@ -6,10 +6,9 @@ from dataclasses import dataclass, replace
 from itertools import batched
 
 from spigolature import groups, periods
-from spigolature.boards import highlights, html, trends
+from spigolature.boards import html, summary, trends
 from spigolature.boards.parts import Context
 from spigolature.boards.trends import Trend
-from spigolature.days import all_cards
 from spigolature.periods import DAILY, QUARTERLY, YEARLY, Period
 from spigolature.texts import Texts
 from spigolature.totals import Book
@@ -19,8 +18,6 @@ QUARTERS = 4
 # A day with this many cards, and with this part of the cards of its year, is probably one change to many cards.
 MANY_CARDS = 50
 LARGE_SHARE = 0.1
-# A card belongs to a project of the card tool and not to a repository, so only the total has it.
-ONLY_IN_TOTAL = "trend_cards"
 
 
 @dataclass(frozen=True)
@@ -74,23 +71,23 @@ def growths(name: str, book: Book, years: Sequence[Period], last: dt.date, texts
     return [growth.since_first_value() for growth in found if any(growth.years.values)]
 
 
-def without_cards(found: list[Growth]) -> list[Growth]:
-    """Return the numbers that a group can have."""
-    return [growth for growth in found if growth.years.name != ONLY_IN_TOTAL]
-
-
 def books_of(context: Context) -> dict[str, Book]:
     """Return the days of each group, by its name."""
     unnamed = context.texts.say("no_group")
     return {name or unnamed: book for name, book in groups.split(context.book, context.groups).items()}
 
 
+def of_everything(context: Context, last: dt.date) -> list[Growth]:
+    """Return the numbers of everything."""
+    years = last_years(context.book, last)
+    return growths(context.texts.say("everything"), context.book, years, last, context.texts)
+
+
 def of_books(context: Context, books: Mapping[str, Book], last: dt.date) -> list[list[Growth]]:
-    """Return the numbers of everything, and then of each group with a value."""
-    texts, years = context.texts, last_years(context.book, last)
-    whole = growths(texts.say("everything"), context.book, years, last, texts)
-    parts = (without_cards(growths(name, book, years, last, texts)) for name, book in books.items())
-    return [found for found in (whole, *parts) if found]
+    """Return the numbers of each group with a value."""
+    years = last_years(context.book, last)
+    parts = (growths(name, book, years, last, context.texts) for name, book in books.items())
+    return [found for found in parts if found]
 
 
 # ---------------------------------------------------------------- charts
@@ -142,11 +139,6 @@ def chart(growth: Growth, texts: Texts) -> str:
     return html.card(title[0].upper() + title[1:], [f'<div class="growth">{years}</div>'], growth.years.tone)
 
 
-def section(found: Sequence[Growth], texts: Texts) -> list[str]:
-    """Return the charts of a group."""
-    return [html.block(f"<h2>{html.text(found[0].name)}</h2>"), html.cards(chart(growth, texts) for growth in found)]
-
-
 # ---------------------------------------------------------------- notes
 
 
@@ -154,7 +146,7 @@ def large_days(book: Book, year: Period) -> Iterator[tuple[dt.date, int]]:
     """Return the days that have an unusual part of the cards of their year, with their cards."""
     least = max(MANY_CARDS, LARGE_SHARE * len(book.totals(year).cards))
     for date in book.worked:
-        if date.year == year.first.year and (number := len(all_cards(book.days[date]))) >= least:
+        if date.year == year.first.year and (number := len(tuple(book.cards_of(book.days[date])))) >= least:
             yield date, number
 
 
@@ -168,22 +160,22 @@ def notes(context: Context, last: dt.date) -> list[str]:
     measured = [texts.say("growth_cost", **words(book.measured))] if book.measured else []
     large = (found for year in last_years(book, last) for found in large_days(book, year))
     many = [texts.say("growth_cards", number=number, **words(date)) for date, number in large]
-    return [highlights.note(last, texts), texts.say("growth_note", **words(last)), *measured, *many]
+    return [texts.say("growth_note", **words(last)), *measured, *many]
 
 
 def header(context: Context) -> str:
-    """Return the title of the comparison, with its notes."""
+    """Return the title of the charts, with what the reader must know."""
     lines = "".join(map(html.paragraph, notes(context, context.book.today)))
-    return html.block(f"<h2>{html.text(context.texts.say('growth_title'))}</h2>{lines}")
+    return html.block(f'<h2 class="sheet">{html.text(context.texts.say("growth_title"))}</h2>{lines}')
 
 
 def render(context: Context) -> list[str]:
     """Return the comparison as parts of the report. One year alone has nothing to compare."""
-    book, texts, books = context.book, context.texts, books_of(context)
-    if len(last_years(book, book.today)) < 2:
+    years = last_years(context.book, context.book.today)
+    if len(years) < 2:
         return []
-    charts = [part for found in of_books(context, books, book.today) for part in section(found, texts)]
-    return [header(context), highlights.render(books or {texts.say("everything"): book}, texts), *charts]
+    boxes = (chart(growth, context.texts) for growth in of_everything(context, context.book.today))
+    return [*summary.render(years, context), header(context), html.cards(boxes)]
 
 
 def lines(period: Period, context: Context) -> list[str]:
@@ -191,8 +183,8 @@ def lines(period: Period, context: Context) -> list[str]:
     if period.kind != YEARLY:
         return []
     last = min(period.last, context.book.today)
-    found = [growth for numbers in of_books(context, books_of(context), last) for growth in numbers]
-    return [*notes(context, last), *(line(growth, context.texts) for growth in found)]
+    parts = [of_everything(context, last), *of_books(context, books_of(context), last)]
+    return [*notes(context, last), *(line(growth, context.texts) for found in parts for growth in found)]
 
 
 def line(growth: Growth, texts: Texts) -> str:

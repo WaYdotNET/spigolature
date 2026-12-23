@@ -56,6 +56,21 @@ def test_a_merge_before_the_first_cost_does_not_make_the_cost_of_a_merge_lower()
     assert totals.cost_of_merge == 6.0
 
 
+def test_a_few_days_with_a_cost_long_before_the_others_are_not_the_start():
+    alone = [dt.date(2026, 1, 11), dt.date(2026, 1, 12)]
+    regular = [dt.date(2026, 3, day) for day in (2, 3, 4, 5, 6)]
+
+    book = Book({date: Day(date, usage=(make_usage(),)) for date in (*alone, *regular)}, regular[-1])
+
+    assert book.measured == dt.date(2026, 3, 2)
+
+
+def test_a_cost_that_is_never_regular_starts_on_its_first_day():
+    dates = [dt.date(2026, 1, 11), dt.date(2026, 3, 2)]
+
+    assert Book({date: Day(date, usage=(make_usage(),)) for date in dates}, dates[-1]).measured == dates[0]
+
+
 def test_a_year_until_a_day_leaves_out_the_days_after_it():
     dates = [dt.date(2025, 3, 10), dt.date(2025, 3, 11)]
     book = Book({date: Day(date, requests=(make_request(date.day, "merged"),)) for date in dates}, DATE)

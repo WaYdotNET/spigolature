@@ -16,6 +16,12 @@ NUMBERS = {"YYYY": "%Y", "MM": "%m", "DD": "%d", "GGGG": "%G", "gggg": "%G", "WW
 TOKENS = re.compile(r"\[([^\]]*)\]|YYYY|GGGG|gggg|MMMM|MMM|MM|dddd|ddd|DD|WW|ww|Q")
 
 
+def report(name: str = "") -> str:
+    """Return the report of a group, or the one of everything."""
+    slug = re.sub(r"\W+", "-", name.lower()).strip("-")
+    return f"{REPORT}-{slug}" if slug else REPORT
+
+
 @dataclass(frozen=True)
 class NoteName:
     """Where the notes of a period are. The format has the date tokens that Obsidian uses."""

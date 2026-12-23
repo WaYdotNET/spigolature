@@ -33,6 +33,7 @@ def make_config(root: Path = Path("/works"), vault: Path = Path("/vault"), **cha
         "agents": (),
         "accounts": {},
         "groups": {},
+        "opens": "",
         "documents": DocumentsConfig((), "type", "status"),
         "boxes": tuple(config.ESSENTIAL),
         "refresh": RefreshConfig(None, None, (), 600),

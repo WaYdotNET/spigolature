@@ -17,7 +17,7 @@ from spigolature.config import Config
 from spigolature.days import Day, add_records
 from spigolature.errors import SourceError
 from spigolature.files import write_changed
-from spigolature.links import FOLDER, HOME, REPORT, Links, board
+from spigolature.links import FOLDER, HOME, Links, board, report
 from spigolature.periods import DAILY, ONE_DAY, Period
 from spigolature.sources import Answer, Scope, Source, claude, documents, git, github, gitlab, jira, linear, omp
 from spigolature.totals import Book
@@ -141,7 +141,7 @@ def make_context(config: Config, today: dt.date) -> Context:
     words, folder = texts.load(config.languages), data_folder(config)
     book = Book(store.load_all(folder), today)
     links = Links(config.vault, config.notes, words)
-    return Context(book, words, links, config.accounts, review.load_all(folder, words), config.groups)
+    return Context(book, words, links, config.accounts, review.load_all(folder, words), config.groups, config.opens)
 
 
 def periods_from(book: Book, since: dt.date) -> list[Period]:
@@ -172,9 +172,18 @@ def write_home(vault: Path, boxes: Sequence[str], home: home_board.Home) -> int:
     return write_changed(vault / f"{HOME}.md", home_board.render(boxes, home))
 
 
+def delete_old_reports(vault: Path, names: Iterable[str]) -> None:
+    """Delete the report of each group that is not in the config now."""
+    now = {vault / f"{report(name)}.md" for name in names}
+    for path in {*(vault / FOLDER / "boards").glob("report-*.md")} - now:
+        path.unlink()
+
+
 def write_report(vault: Path, context: Context) -> int:
-    """Write the report."""
-    return write_changed(vault / f"{REPORT}.md", report_board.render(context))
+    """Write the report of everything, and the one of each group."""
+    pages = {"": report_board.render(context), **report_board.render_groups(context)}
+    delete_old_reports(vault, pages)
+    return sum(write_changed(vault / f"{report(name)}.md", page) for name, page in pages.items())
 
 
 def write_properties(config: Config, context: Context, since: dt.date) -> int:

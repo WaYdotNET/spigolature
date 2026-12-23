@@ -4,10 +4,10 @@ import datetime as dt
 import re
 
 import pytest
-from factories import DATE, make_context, make_request, make_usage
+from factories import DATE, make_commit, make_context, make_request, make_usage
 
 from spigolature import config, groups, periods, review
-from spigolature.boards import growth, report
+from spigolature.boards import growth, period, report
 from spigolature.days import Card, Day
 from spigolature.errors import UserError
 
@@ -75,7 +75,7 @@ def test_a_group_that_is_not_a_list_of_texts_stops_the_config(config_file, value
 # ---------------------------------------------------------------- years
 
 
-def test_the_total_is_the_first_and_each_group_has_its_charts():
+def test_each_group_has_its_report_and_the_first_one_has_everything():
     context = make_context(
         merged(LAST_YEAR, *range(10)),
         merged(DATE, *range(100, 130)),
@@ -83,14 +83,34 @@ def test_the_total_is_the_first_and_each_group_has_its_charts():
         groups=GROUPS,
     )
 
-    page = report.render(context)
+    pages = report.render_groups(context)
 
-    assert re.findall(r"<h2>(Lavoro|Personali|Totale)</h2>", page) == ["Totale", "Lavoro", "Personali"]
-    assert boxes(page, "PR unite") == [
-        [("2025", "10", "", ""), ("2026", "31", "good", "×3,1")],
-        [("2025", "10", "", ""), ("2026", "30", "good", "×3,0")],
-        [("2026", "1", "", "")],
+    assert boxes(report.render(context), "PR unite") == [[("2025", "10", "", ""), ("2026", "31", "good", "×3,1")]]
+    assert boxes(pages["Lavoro"], "PR unite") == [[("2025", "10", "", ""), ("2026", "30", "good", "×3,0")]]
+    assert list(pages) == ["Lavoro", "Personali"]
+
+
+def test_every_report_links_the_other_ones():
+    context = make_context(merged(LAST_YEAR, 1), merged(DATE, 2, repo="ada/site"), groups=GROUPS)
+
+    page = report.render_groups(context)["Personali"]
+
+    [tabs] = re.findall("<nav>(.*?)</nav>", page)
+    assert re.findall(r'class="internal-link ?(\w*)" href="Spigolature/boards/(.*?)">(.*?)<', tabs) == [
+        ("", "report", "Totale"),
+        ("", "report-lavoro", "Lavoro"),
+        ("here", "report-personali", "Personali"),
     ]
+
+
+def test_the_cards_belong_to_the_group_that_names_them():
+    day = Day(DATE, cards=(Card("SHOP-1"), Card("HOME-2")), commits=(make_commit("ada/site", "fix SHOP-3"),))
+    wanted = {"Lavoro": ("acme", "cards/SHOP"), "Personali": ("*",)}
+
+    books = {name: groups.only(day, name, wanted) for name in wanted}
+
+    assert [card.key for card in books["Lavoro"].cards] == ["SHOP-1", "SHOP-3"]
+    assert books["Personali"].cards == ()
 
 
 @pytest.mark.parametrize(("before", "shown"), [(9, ""), (10, "+20%")])
@@ -121,9 +141,9 @@ def test_a_cost_and_a_merge_in_different_quarters_give_a_value_to_the_year_only(
 
 
 def test_a_request_with_no_group_is_not_lost():
-    page = report.render(make_context(merged(LAST_YEAR, 1), merged(DATE, 2, repo="other/site"), groups=GROUPS))
+    context = make_context(merged(LAST_YEAR, 1), merged(DATE, 2, repo="other/site"), groups=GROUPS)
 
-    assert re.findall(r"<h2>(Lavoro|Personali|Senza gruppo|Totale)</h2>", page) == ["Totale", "Lavoro", "Senza gruppo"]
+    assert list(report.render_groups(context)) == ["Lavoro", "Senza gruppo"]
 
 
 def test_a_year_has_all_its_days_and_the_change_compares_only_the_same_ones():
@@ -148,6 +168,14 @@ def test_the_tables_count_the_merged_requests_as_the_charts_do():
     assert re.findall(r"<td>(.*?)</td>", row) == ["0", "–", "0", "2", "0", "0", "2"]
 
 
+def test_every_table_is_in_a_closed_list():
+    page = report.render(make_context(merged(LAST_YEAR, 1), merged(DATE, 2)))
+
+    with_table = [line for line in page.splitlines() if "<table>" in line]
+    assert len(with_table) == 7
+    assert [line for line in with_table if not line.startswith("> ")] == []
+
+
 def test_a_longer_time_to_merge_is_bad():
     old, new = merged(LAST_YEAR, *range(10), hours=2), merged(DATE, *range(100, 110), hours=3)
     page = report.render(make_context(old, new))
@@ -156,7 +184,7 @@ def test_a_longer_time_to_merge_is_bad():
 
 
 def test_one_year_alone_has_no_comparison():
-    assert "Anni a confronto" not in report.render(make_context(merged(DATE, 1)))
+    assert "Anni e trimestri" not in report.render(make_context(merged(DATE, 1)))
 
 
 def test_a_vault_with_no_work_has_a_report():
@@ -185,32 +213,79 @@ def test_the_page_tells_from_which_day_the_cost_has_data():
     assert boxes(page, "AI a listino") == [[("2026", "1,00 $", "", "")]]
 
 
+# ---------------------------------------------------------------- first sheet
+
+
+def test_the_first_sheet_has_the_same_tiles_as_the_pages_of_the_last_three_years():
+    days = [merged(dt.date(year, 3, 10), year) for year in (2023, 2024, 2025, 2026)]
+    context = make_context(*days)
+
+    page = report.render(context)
+
+    years = [periods.of_day("yearly", day.date) for day in days]
+    assert [period.tiles(year, context) in page for year in years] == [False, True, True, True]
+
+
+def test_each_number_has_its_own_scale_in_the_bars():
+    page = report.render(make_context(merged(LAST_YEAR, 1, hours=4), merged(DATE, 2, 3, hours=1)))
+
+    bars = re.findall(r'<div><p>((?:<i class="\w+" style="height:\d+%"></i>)+)</p><span>(\d+)</span></div>', page)
+    assert [(year, re.findall(r'class="(\w+)" style="height:(\d+)%', found)) for found, year in bars] == [
+        ("2025", [("green", "50"), ("yellow", "100")]),
+        ("2026", [("green", "100"), ("yellow", "25")]),
+    ]
+
+
 # ---------------------------------------------------------------- highlights
 
 
 def highlights(page, title):
     """Return the sentences of a box, with no HTML."""
     found = re.findall(rf"<h3>{title}</h3>(.*?)</section>", page)
-    rows = [row for box in found for row in re.findall(r'<div class="item"><div>(.*?)</div></div>', box)]
+    rows = [row for box in found for row in re.findall(r'<div class="line">(.*?)</div>', box)]
     return [re.sub(r"<.*?>", "", row) for row in rows]
 
 
 def test_the_highlights_split_what_goes_better_and_what_goes_worse():
     old, new = merged(LAST_YEAR, *range(10), hours=2), merged(DATE, *range(100, 120), hours=3)
 
-    page = report.render(make_context(old, new, groups=GROUPS))
+    page = report.render_groups(make_context(old, new, groups=GROUPS))["Lavoro"]
 
-    assert highlights(page, "Che cosa funziona") == ["Lavoro · Unisci più PR: 20, ×2,0 rispetto a un anno fa."]
+    assert highlights(page, "Che cosa funziona") == ["PR unite: 10 → 20, ×2,0 dal 2025"]
     assert highlights(page, "Da tenere d'occhio") == [
-        "Lavoro · Il merge arriva più tardi: metà delle PR entro 3 h, +50% rispetto a un anno fa.",
-        "Lavoro · Le PR lente rallentano: una su quattro supera 3 h, erano 2 h (+50%).",
+        "Metà dei merge entro: 2 h → 3 h, +50% dal 2025",
+        "Una PR su quattro oltre: 2 h → 3 h, +50% dal 2025",
     ]
 
 
 def test_with_no_groups_the_highlights_are_about_everything():
     page = report.render(make_context(merged(LAST_YEAR, *range(20)), merged(DATE, *range(100, 110))))
 
-    assert highlights(page, "Da tenere d'occhio") == ["Totale · Unisci meno PR: 10, −50% rispetto a un anno fa."]
+    assert highlights(page, "Da tenere d'occhio") == ["PR unite: 20 → 10, −50% dal 2025"]
+
+
+def test_the_highlights_start_from_the_first_of_the_three_years():
+    days = [merged(dt.date(year, 3, 10), *range(year, year + n)) for year, n in ((2024, 10), (2025, 20), (2026, 30))]
+
+    page = report.render(make_context(*days))
+
+    assert highlights(page, "Che cosa funziona") == ["PR unite: 10 → 20 → 30, ×3,0 dal 2024"]
+
+
+def test_a_number_better_than_the_first_year_and_worse_than_the_last_one_is_to_watch():
+    days = [merged(dt.date(year, 3, 10), *range(year, year + n)) for year, n in ((2024, 10), (2025, 40), (2026, 20))]
+
+    page = report.render(make_context(*days))
+
+    assert highlights(page, "Che cosa funziona") == []
+    assert highlights(page, "Da tenere d'occhio") == ["PR unite: 10 → 40 → 20, −50% dal 2025"]
+
+
+def test_the_highlights_show_whole_years_and_compare_the_same_days():
+    later = merged(dt.date(2025, 12, 1), *range(20, 40))
+    page = report.render(make_context(merged(LAST_YEAR, *range(10)), later, merged(DATE, *range(100, 115))))
+
+    assert highlights(page, "Che cosa funziona") == ["PR unite: 30 → 15, +50% dal 2025"]
 
 
 def test_a_few_requests_give_no_highlights():
@@ -220,13 +295,13 @@ def test_a_few_requests_give_no_highlights():
     assert "Da tenere d'occhio" not in page
 
 
-@pytest.mark.parametrize(("first", "shown"), [(dt.date(2025, 9, 12), True), (dt.date(2025, 9, 13), False)])
+@pytest.mark.parametrize(("first", "shown"), [(dt.date(2025, 11, 11), True), (dt.date(2025, 11, 12), False)])
 def test_the_cost_needs_data_for_all_the_days_that_it_compares(first, shown):
     days = [Day(first, usage=(make_usage(cost=100.0),)), Day(DATE, usage=(make_usage(cost=150.0),))]
 
     page = report.render(make_context(merged(LAST_YEAR, 1), *days))
 
-    assert ("Totale · L'AI costa di più: 150 $, erano 100 $ (+50%)." in highlights(page, "Da tenere d'occhio")) is shown
+    assert ("Costo AI in 60 giorni: 100 $ → 150 $" in highlights(page, "Da tenere d'occhio")) is shown
 
 
 # ---------------------------------------------------------------- review

@@ -2,6 +2,7 @@
 
 import shutil
 import subprocess
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
@@ -11,7 +12,7 @@ from spigolature.config import AGENTS, BOXES, ESSENTIAL
 from spigolature.errors import UserError
 from spigolature.files import write_changed
 from spigolature.sources import claude, omp
-from spigolature.sources.git import repos_below
+from spigolature.sources.git import find_repos, remotes, repos_below
 from spigolature.terminal import Option
 from spigolature.texts import Texts
 
@@ -103,6 +104,29 @@ class Setup:
         author = answer_of("git", "config", "--global", "user.email")
         self.values["git.authors"] = split(terminal.text(self.words.say("init_authors"), author))
 
+    def choose_places(self, question: str, owners: dict[str, str], on: bool) -> list[str]:
+        """Ask for some folders, and return them with the owner of their repositories on the code host."""
+        if not owners:
+            return []
+        self.title(question)
+        options = [Option(name, name, owner and f"GitHub, GitLab: {owner}", on) for name, owner in owners.items()]
+        chosen = terminal.choose_many(options)
+        return list(dict.fromkeys(text for name in chosen for text in (name, owners[name]) if text))
+
+    def keep_groups(self, work: list[str], personal: list[str]) -> None:
+        """Keep the two groups. The cards are for work, and a new repository is personal until the user moves it."""
+        names = [self.words.say(key) for key in ("group_work", "group_personal")]
+        self.values |= {f"groups.{names[0]}": [*work, CARDS], f"groups.{names[1]}": [*personal, "*"]}
+        self.values["report.opens"] = names[0]
+
+    def ask_groups(self) -> None:
+        """Ask which repositories are for work, and which are personal. With no work there is nothing to split."""
+        owners = main_owners(config.git_config(self.values))
+        work = self.choose_places("init_work", owners, on=False)
+        if work:
+            rest = {name: owner for name, owner in owners.items() if name not in work}
+            self.keep_groups(work, self.choose_places("init_personal", rest, on=True))
+
     def ask_sources(self) -> list[str]:
         """Ask for the sources."""
         self.title("init_sources")
@@ -144,6 +168,14 @@ class Setup:
             self.values[f"notes.{kind}.format"] = place["format"]
 
 
+def main_owners(git: config.GitConfig) -> dict[str, str]:
+    """Return each folder with repositories, and the owner on the code host that most of them have."""
+    owners = {name.partition("/")[0]: Counter() for name in sorted(find_repos(git))}
+    for remote, name in remotes(git).items():
+        owners[name.partition("/")[0]][remote.partition("/")[0]] += 1
+    return {folder: next((owner for owner, _ in found.most_common(1)), "") for folder, found in owners.items()}
+
+
 def split(text: str) -> list[str]:
     """Return the parts of an answer with commas."""
     return [part.strip() for part in text.split(",") if part.strip()]
@@ -159,6 +191,7 @@ def ask_all(words: Texts, zone: str) -> tuple[Path, dict[str, object]]:
     setup.ask_languages()
     setup.values["timezone"] = zone
     setup.ask_git()
+    setup.ask_groups()
     setup.ask_details(setup.ask_sources())
     setup.ask_boxes()
     setup.ask_triggers()

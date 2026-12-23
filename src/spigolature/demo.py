@@ -17,7 +17,7 @@ from spigolature.totals import Book
 
 DAYS = 600
 REPOS = ("shop/storefront", "shop/checkout-api", "shop/warehouse", "me/dotfiles")
-GROUPS = {"Work": ("shop",), "Personal": ("me",)}
+GROUPS = {"Work": ("shop", "cards"), "Personal": ("me",)}
 WORK = (
     "add a filter by date to the orders",
     "show the stock on the product page",
