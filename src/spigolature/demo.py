@@ -15,9 +15,8 @@ from spigolature.links import FOLDER, HOME, Links
 from spigolature.periods import ONE_DAY
 from spigolature.totals import Book
 
-DAYS = 600
+DAYS = 1000
 REPOS = ("shop/storefront", "shop/checkout-api", "shop/warehouse", "me/dotfiles")
-GROUPS = {"Work": ("shop", "cards"), "Personal": ("me",)}
 WORK = (
     "add a filter by date to the orders",
     "show the stock on the product page",
@@ -72,16 +71,21 @@ class Maker:
         title = self.chance.choice(WORK).capitalize()
         return Card(key, title, state or self.chance.choice(STATES), f"https://example.com/{key}")
 
-    def usage(self) -> list[Usage]:
+    def cost(self, price: float, day: dt.date) -> float:
+        """Return the cost of a model. It is higher in the last days, so the report has something to watch."""
+        growth = 1.6 if self.today - day < ONE_DAY * 60 else 1
+        return round(price * growth * self.chance.uniform(0.5, 3), 2)
+
+    def model_usage(self, model: str, price: float, day: dt.date) -> Usage:
+        """Return the usage of a model on a day."""
+        tokens = [self.chance.randrange(10_000, 900_000) for _ in range(4)]
+        area, _, project = self.chance.choice(REPOS).partition("/")
+        cost, account = self.cost(price, day), self.chance.choice(("work", "personal"))
+        return Usage("omp", account, model, "main", area, project, 40, *tokens, cost)
+
+    def usage(self, day: dt.date) -> list[Usage]:
         """Return the AI usage of a day."""
-        rows = []
-        for model, price in self.chance.sample(MODELS, 2):
-            tokens = [self.chance.randrange(10_000, 900_000) for _ in range(4)]
-            area, _, project = self.chance.choice(REPOS).partition("/")
-            cost = round(price * self.chance.uniform(0.5, 3), 2)
-            account = self.chance.choice(("work", "personal"))
-            rows.append(Usage("omp", account, model, "main", area, project, 40, *tokens, cost))
-        return rows
+        return [self.model_usage(model, price, day) for model, price in self.chance.sample(MODELS, 2)]
 
     def actions(self, day: dt.date) -> list[Request]:
         """Return the pull requests of a day."""
@@ -113,7 +117,7 @@ class Maker:
             requests=tuple(self.actions(date)),
             cards=merge_by_key((), self.many(self.card, 1, 5)),
             sessions=self.many(lambda: self.session(date), 1, 4),
-            usage=tuple(self.usage()),
+            usage=tuple(self.usage(date)),
             documents=self.many(lambda: self.document(date), 0, 2),
         )
 
@@ -177,12 +181,18 @@ def write_documents(vault: Path, book: Book) -> None:
         write_changed(vault / f"{document.path}.md", f"---\ntype: {document.type}\nstatus: {document.status}\n---\n")
 
 
+def make_context(vault: Path, book: Book, words: texts.Texts) -> Context:
+    """Return what the boards need, with a group for work and one for personal projects."""
+    accounts = {"work": "Work", "personal": "Personal"}
+    groups = {words.say("group_work"): ("shop", "cards"), words.say("group_personal"): ("me",)}
+    return Context(book, words, Links(vault, {}, words), accounts, groups=groups)
+
+
 def make(vault: Path, languages: Sequence[str], now: dt.datetime) -> None:
     """Write a false vault with every board and the style."""
     maker, words = Maker(now.date()), texts.load(languages)
     book = write_data(vault, maker)
-    accounts = {"work": "Work", "personal": "Personal"}
-    context = Context(book, words, Links(vault, {}, words), accounts, groups=GROUPS)
+    context = make_context(vault, book, words)
     scan.write_boards(vault, context, min(book.days))
     scan.write_report(vault, context)
     scan.write_home(vault, BOXES, home_board.Home(context, live_data(maker, now), now))

@@ -4,6 +4,8 @@ All notable changes to this project are in this file. The versions follow [Seman
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-23
+
 - The report starts with one screen: the last three years, how the numbers move, what works and what to watch. The numbers decide the notes, with no AI.
 - `[groups]` in the config makes a report for each group, for example work and personal projects. `init` asks for them, and `opens` in `[report]` selects the one that the home links.
 - The report has a column for each year and for each quarter. The change of the open year compares the same days of the year before.

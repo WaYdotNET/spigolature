@@ -29,6 +29,8 @@ Your day is already written: in the commits, in the pull requests, in the cards,
 
 <img src="https://raw.githubusercontent.com/WaYdotNET/spigolature/main/docs/screenshots/month.png" alt="The board of a month">
 
+<img src="https://raw.githubusercontent.com/WaYdotNET/spigolature/main/docs/screenshots/report.png" alt="The report: three years side by side, how the numbers move, what works and what to watch">
+
 ## Try it in one minute
 
 You need [uv](https://docs.astral.sh/uv/), which also gets the right Python (3.15 or later).
