@@ -1,0 +1,35 @@
+{
+  "schema_version": "ai-attribution/1.2.0",
+  "base_commit_sha": "3886dc3f04219671afd3b07a9c810df68bfc3420",
+  "sessions": {
+    "01a29e8b-c7da-7712-ac6a-cc8ad7abecc3": {
+      "agent": {
+        "tool": "omp",
+        "model": "anthropic/claude-opus-5-6"
+      },
+      "human_author": "Carlo Bertini \u003cwaydotnet@gmail.com\u003e"
+    }
+  },
+  "files": {
+    "src/spigolature/boards/growth.py": {
+      "01a29e8b-c7da-7712-ac6a-cc8ad7abecc3::ee3cf4b37544": [
+        69
+      ]
+    },
+    "src/spigolature/boards/highlights.py": {
+      "01a29e8b-c7da-7712-ac6a-cc8ad7abecc3::85c6f6d85677": [
+        "1-27",
+        38,
+        "42-90"
+      ]
+    }
+  },
+  "turns": {
+    "01a29e8b-c7da-7712-ac6a-cc8ad7abecc3::85c6f6d85677": {
+      "model": "anthropic/claude-opus-5-6"
+    },
+    "01a29e8b-c7da-7712-ac6a-cc8ad7abecc3::ee3cf4b37544": {
+      "model": "anthropic/claude-opus-5-6"
+    }
+  }
+}
