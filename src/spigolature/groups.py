@@ -3,16 +3,17 @@
 from collections.abc import Iterable
 from fnmatch import fnmatchcase
 
-from spigolature.days import Day, Request, Usage
+from spigolature.days import Card, Commit, Day, Request, Usage, all_cards
 from spigolature.totals import Book
 
 type Groups = dict[str, tuple[str, ...]]
 
 NO_GROUP = ""
+CARDS = "cards"
 
 
-def place(record: Request | Usage) -> str:
-    """Return where a record belongs: the repository on the host, or the folder below a root of git."""
+def place(record: Commit | Request | Usage) -> str:
+    """Return where a record belongs: the repository, or the folder below a root of git."""
     return f"{record.area}/{record.project}".strip("/") if isinstance(record, Usage) else record.repo
 
 
@@ -28,18 +29,25 @@ def group_of(name: str, groups: Groups) -> str:
     return next(found, NO_GROUP)
 
 
+def cards_group(card: Card, groups: Groups) -> str:
+    """Return the group of a card. It has no repository, so only a pattern such as `cards` or `cards/SHOP` has it."""
+    named = {group: tuple(text for text in patterns if text.startswith(CARDS)) for group, patterns in groups.items()}
+    return group_of(f"{CARDS}/{card.key.rpartition('-')[0]}", named)
+
+
 def only(day: Day, group: str, groups: Groups) -> Day:
-    """Return the requests and the AI usage of a group. The other records have no owner to compare."""
+    """Return the records of a group. A session tells only the name of its project, so it is only in the total."""
 
     def mine(records: Iterable) -> tuple:
         return tuple(record for record in records if group_of(place(record), groups) == group)
 
-    return Day(day.date, requests=mine(day.requests), usage=mine(day.usage))
+    cards = tuple(card for card in all_cards(day) if group and cards_group(card, groups) == group)
+    return Day(day.date, commits=mine(day.commits), requests=mine(day.requests), cards=cards, usage=mine(day.usage))
 
 
 def split(book: Book, groups: Groups) -> dict[str, Book]:
     """Return the days of each group with some work. The records with no group come last."""
     names = (*groups, NO_GROUP) if groups else ()
     days = {name: {date: only(day, name, groups) for date, day in book.days.items()} for name in names}
-    books = {name: Book(found, book.today, book.measured) for name, found in days.items()}
-    return {name: part for name, part in books.items() if part.worked or any(day.usage for day in part.days.values())}
+    books = {name: Book(found, book.today, book) for name, found in days.items()}
+    return {name: part for name, part in books.items() if part.worked}

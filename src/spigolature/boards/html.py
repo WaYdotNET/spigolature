@@ -51,6 +51,11 @@ def card(title: str, rows: Sequence[str], css: str = "") -> str:
     return f'<section class="{name}"><h3>{title}</h3>{"".join(rows)}</section>' if rows else ""
 
 
+def titled(title: str, note: str) -> str:
+    """Return the title of a box with a small note next to it."""
+    return f"{text(title)} <small>{text(note)}</small>"
+
+
 def cards(boxes: Iterable[str]) -> str:
     """Return the boxes side by side, or nothing when all of them are empty."""
     content = "".join(boxes)

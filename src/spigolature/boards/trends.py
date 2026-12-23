@@ -1,7 +1,7 @@
 """A number with the ones before it."""
 
 import statistics
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 
 from spigolature.boards.html import escape, text
@@ -11,6 +11,10 @@ from spigolature.totals import Totals
 COMPARED = 4
 SMALL_CHANGE = 0.1
 LESS, SAME, MORE = -1, 0, 1
+# These come from the merged requests of a period, so they are as good as the number of those requests.
+OF_MERGES = ("trend_hours", "trend_slow", "trend_cost_of_merge")
+# With less than this in one of two periods, a change is only chance.
+ENOUGH = 10
 
 
 @dataclass(frozen=True)
@@ -57,6 +61,17 @@ def trends_of(history: list[Totals], texts: Texts) -> list[Trend]:
     ]
 
 
+def solid(trend: Trend, history: Sequence[Totals]) -> list[bool]:
+    """Tell which values come from enough things."""
+    counts = [len(totals.did("merged")) for totals in history] if trend.name in OF_MERGES else trend.values
+    return [bool(value) and count >= ENOUGH for value, count in zip(trend.values, counts, strict=True)]
+
+
+def is_enough(trend: Trend, pair: Sequence[Totals]) -> bool:
+    """Tell if the two values of a change come from enough things."""
+    return all(solid(trend, pair))
+
+
 def judgment(trend: Trend) -> str:
     """Return the color of a change. A small one, and one that is not good or bad, has no color."""
     if abs(trend.ratio) < SMALL_CHANGE or trend.better == SAME:
@@ -78,6 +93,11 @@ def change(trend: Trend, texts: Texts, judged: bool) -> str:
     return judged_change(trend, usual) if judged else f"<small>{usual}</small>"
 
 
+def has_history(trend: Trend) -> bool:
+    """Tell if a number has more than one value to compare."""
+    return sum(map(bool, trend.values)) > 1
+
+
 def columns(trend: Trend) -> str:
     """Return a small column for each value."""
     top = max((value for value in trend.values if value), default=1)
@@ -85,7 +105,7 @@ def columns(trend: Trend) -> str:
         f'<i style="height:{max((value or 0) / top, 0.03):.0%}" title="{escape(trend.show(value or 0))}"></i>'
         for value in trend.values
     )
-    return f'<div class="columns">{"".join(bars)}</div>' if len(trend.values) > 1 else ""
+    return f'<div class="columns">{"".join(bars)}</div>'
 
 
 def tile(trend: Trend, texts: Texts, judged: bool) -> str:
@@ -94,7 +114,7 @@ def tile(trend: Trend, texts: Texts, judged: bool) -> str:
         return ""
     value = trend.show(trend.now) if trend.now is not None else "–"
     words = f"<span>{text(texts.say(trend.name))}</span>{change(trend, texts, judged)}"
-    return f'<div class="tile {trend.tone}"><b>{value}</b>{words}{columns(trend)}</div>'
+    return f'<div class="tile {trend.tone}"><b>{value}</b>{words}{columns(trend) if has_history(trend) else ""}</div>'
 
 
 def tiles(shown: Iterable[Trend], texts: Texts, judged: bool) -> str:

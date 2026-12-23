@@ -21,7 +21,10 @@ ACTIONS = ("opened", "merged", "reviewed")
 
 @dataclass(frozen=True)
 class Context:
-    """What every board needs: the data, the words, the links, the names of the accounts, the reviews and the groups."""
+    """What every board needs: the data, the words, the links, the names of the accounts, the reviews and the groups.
+
+    `opens` is the group of the report that the home links, or an empty text for everything.
+    """
 
     book: Book
     texts: Texts
@@ -29,6 +32,7 @@ class Context:
     accounts: dict[str, str]
     reviews: dict[str, str] = field(default_factory=dict)
     groups: Groups = field(default_factory=dict)
+    opens: str = ""
 
 
 # ---------------------------------------------------------------- names

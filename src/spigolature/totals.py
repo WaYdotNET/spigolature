@@ -3,13 +3,18 @@
 import datetime as dt
 import statistics
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from functools import cache
+from operator import attrgetter
 
 from spigolature import periods
 from spigolature.days import Card, Day, Document, Request, Usage, all_cards, all_sessions, merge_requests, works
 from spigolature.periods import Period
+
+type CardsOf = Callable[[Day], Iterable[Card]]
+
+REGULAR_DAYS, REGULAR_TIME = 5, dt.timedelta(days=30)
 
 
 @dataclass(frozen=True)
@@ -41,10 +46,21 @@ class Totals:
         return sum(item.cost for item in self.usage)
 
     @property
+    def merge_times(self) -> list[float]:
+        """Return the hours from the opening to the merge of each merged request."""
+        times = [request.merged - request.opened for request in self.did("merged") if request.merged and request.opened]
+        return [time.total_seconds() / 3600 for time in times]
+
+    @property
     def merge_hours(self) -> float | None:
         """Return the median time from the opening to the merge, or None with no merge."""
-        times = [request.merged - request.opened for request in self.did("merged") if request.merged and request.opened]
-        return statistics.median(time.total_seconds() / 3600 for time in times) if times else None
+        return statistics.median(self.merge_times) if self.merge_times else None
+
+    @property
+    def slow_merge_hours(self) -> float | None:
+        """Return the time that one merge in four goes over, or None with less than two merges."""
+        times = self.merge_times
+        return statistics.quantiles(times, n=4, method="inclusive")[-1] if len(times) > 1 else None
 
     @property
     def cost_of_merge(self) -> float | None:
@@ -57,11 +73,11 @@ def has_work(day: Day) -> bool:
     return bool(day.commits or day.requests or day.cards or day.sessions)
 
 
-def best_cards(days: Iterable[Day]) -> tuple[Card, ...]:
+def best_cards(days: Iterable[Day], cards_of: CardsOf = all_cards) -> tuple[Card, ...]:
     """Return each card one time, from the last day that knows its title."""
     cards: dict[str, Card] = {}
     for day in days:
-        cards.update({card.key: card for card in all_cards(day) if card.title or card.key not in cards})
+        cards.update({card.key: card for card in cards_of(day) if card.title or card.key not in cards})
     return tuple(cards[key] for key in sorted(cards))
 
 
@@ -71,7 +87,7 @@ def merges_since(days: Iterable[Day], first: dt.date | None) -> int:
     return len({request.key for request in known if "merged" in request.did})
 
 
-def add(days: list[Day], measured: dt.date | None = None) -> Totals:
+def add(days: list[Day], measured: dt.date | None = None, cards_of: CardsOf = all_cards) -> Totals:
     """Add some days. `measured` is the first day with a cost."""
     repos: Counter[str] = Counter()
     requests: tuple[Request, ...] = ()
@@ -82,7 +98,7 @@ def add(days: list[Day], measured: dt.date | None = None) -> Totals:
         days=sum(map(has_work, days)),
         repos=repos,
         requests=requests,
-        cards=best_cards(days),
+        cards=best_cards(days, cards_of),
         sessions=sum(len(all_sessions(day)) for day in days),
         usage=tuple(item for day in days for item in day.usage),
         documents=tuple(document for day in days for document in day.documents),
@@ -90,26 +106,44 @@ def add(days: list[Day], measured: dt.date | None = None) -> Totals:
     )
 
 
+def first_cost(dates: list[dt.date]) -> dt.date | None:
+    """Return the day from which the days with a cost are regular, or the first one when they never are.
+
+    A tool deletes its old sessions, so one or two days can stay alone long before the others.
+    """
+    near = ((date, sum(date <= other < date + REGULAR_TIME for other in dates)) for date in dates)
+    return next((date for date, number in near if number >= REGULAR_DAYS), min(dates, default=None))
+
+
 class Book:
     """Every day that has data, and the sums of its periods."""
 
-    def __init__(self, days: dict[dt.date, Day], today: dt.date, measured: dt.date | None = None) -> None:
-        """Keep the days. `measured` is the first day with an AI cost, when these days are a part of a larger book."""
+    def __init__(self, days: dict[dt.date, Day], today: dt.date, whole: Book | None = None) -> None:
+        """Keep the days. `whole` is the book of everything, when these days are the ones of a group.
+
+        The days of a group have all their cards. A text can name also a card of another group.
+        """
+        self.is_part = whole is not None
+        self.cards_of: CardsOf = attrgetter("cards") if whole else all_cards
         self.days = days
         self.today = today
-        self.measured = measured or min((date for date, day in days.items() if day.usage), default=None)
+        self.measured = whole.measured if whole else first_cost(sorted(date for date, day in days.items() if day.usage))
         self.worked = sorted(date for date, day in days.items() if has_work(day))
         self.totals = cache(self.add_period)
 
     def add_period(self, period: Period) -> Totals:
         """Add the days of a period."""
-        return add([self.days[date] for date in period.days if date in self.days], self.measured)
+        return add([self.days[date] for date in period.days if date in self.days], self.measured, self.cards_of)
 
     def until(self, period: Period, last: dt.date) -> Totals:
         """Add the days of a year up to a day of the calendar, to compare two years that are not both complete."""
         end = (last.month, last.day)
         dates = (date for date in period.days if (date.month, date.day) <= end)
-        return add([self.days[date] for date in dates if date in self.days], self.measured)
+        return add([self.days[date] for date in dates if date in self.days], self.measured, self.cards_of)
+
+    def between(self, first: dt.date, last: dt.date) -> Totals:
+        """Add the days from the first to the last."""
+        return add([day for date, day in self.days.items() if first <= date <= last], self.measured, self.cards_of)
 
     def is_open(self, period: Period) -> bool:
         """Tell if a period is not complete."""

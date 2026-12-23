@@ -4,12 +4,17 @@ All notable changes to this project are in this file. The versions follow [Seman
 
 ## [Unreleased]
 
-- The report compares the last four years, each one up to the same day, with a column for each quarter.
-- `[groups]` in the config splits that comparison, for example in work and personal projects.
+## [0.2.0] - 2026-12-23
+
+- The report starts with one screen: the last three years, how the numbers move, what works and what to watch. The numbers decide the notes, with no AI.
+- `[groups]` in the config makes a report for each group, for example work and personal projects. `init` asks for them, and `opens` in `[report]` selects the one that the home links.
+- The report has a column for each year and for each quarter. The change of the open year compares the same days of the year before.
+- The tables of the report are closed, and a click opens them. They count the merged PRs, as the other pages do.
 - The review of a year gets the same numbers.
-- The AI cost for one merged PR counts only the PRs merged after the first day with a cost. The old number was too low.
+- The AI cost for one merged PR counts only the PRs merged from the day when the cost has regular data. The old number was too low.
 - A change that is good or bad has its color again. All of them were gray.
-- On a phone, the tables of the report scroll inside the page.
+- A tile with only one value has no columns, and its number does not push them out of the box.
+- On a phone, the tables of the report scroll inside the page. On paper, a board has no closed lists.
 
 ## [0.1.0] - 2026-12-23
 

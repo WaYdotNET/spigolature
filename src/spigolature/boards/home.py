@@ -12,7 +12,7 @@ from spigolature.boards import html, parts, trends
 from spigolature.boards.parts import Context
 from spigolature.boards.period import OPEN
 from spigolature.days import Document
-from spigolature.links import REPORT
+from spigolature.links import report as report_page
 from spigolature.live import BROKEN, READY, STALE, Live, OpenCard, OpenRequest
 from spigolature.periods import ONE_DAY, Period
 from spigolature.texts import Texts
@@ -70,7 +70,7 @@ def tabs(home: Home) -> str:
     links, day = home.context.links, home.today
     targets = {kind: links.target(periods.of_day(kind, day)) for kind in periods.KINDS}
     items = [html.note_link(target, html.text(home.say(f"tab_{kind}"))) for kind, target in targets.items()]
-    report = html.note_link(REPORT, html.text(home.say("tab_report")))
+    report = html.note_link(report_page(home.context.opens), html.text(home.say("tab_report")))
     return f"<nav>{''.join(items)}{report}</nav>"
 
 
