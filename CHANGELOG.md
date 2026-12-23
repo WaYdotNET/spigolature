@@ -4,8 +4,10 @@ All notable changes to this project are in this file. The versions follow [Seman
 
 ## [Unreleased]
 
-- The report compares the last four years, each one up to the same day, with a column for each quarter.
+- The report compares the last four years, with a column for each year and for each quarter. The change of the open year compares the same days of the year before.
 - `[groups]` in the config splits that comparison, for example in work and personal projects.
+- The report tells in words what works and what to watch, for each group. The numbers decide it, with no AI.
+- The tables of the report count the merged PRs, as the other pages do. They counted also the opened and the reviewed ones.
 - The review of a year gets the same numbers.
 - The AI cost for one merged PR counts only the PRs merged after the first day with a cost. The old number was too low.
 - A change that is good or bad has its color again. All of them were gray.

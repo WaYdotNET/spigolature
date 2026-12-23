@@ -1,7 +1,7 @@
 """A number with the ones before it."""
 
 import statistics
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 
 from spigolature.boards.html import escape, text
@@ -11,6 +11,10 @@ from spigolature.totals import Totals
 COMPARED = 4
 SMALL_CHANGE = 0.1
 LESS, SAME, MORE = -1, 0, 1
+# These come from the merged requests of a period, so they are as good as the number of those requests.
+OF_MERGES = ("trend_hours", "trend_slow", "trend_cost_of_merge")
+# With less than this in one of two periods, a change is only chance.
+ENOUGH = 10
 
 
 @dataclass(frozen=True)
@@ -55,6 +59,12 @@ def trends_of(history: list[Totals], texts: Texts) -> list[Trend]:
         Trend("trend_cost", "cyan", [item.cost or None for item in history], texts.money),
         Trend("trend_cost_of_merge", "blue", [item.cost_of_merge for item in history], texts.money, LESS),
     ]
+
+
+def is_enough(trend: Trend, pair: Sequence[Totals]) -> bool:
+    """Tell if the two values of a change come from enough things."""
+    counts = [len(totals.did("merged")) for totals in pair] if trend.name in OF_MERGES else trend.values
+    return all(trend.values) and min(counts) >= ENOUGH
 
 
 def judgment(trend: Trend) -> str:

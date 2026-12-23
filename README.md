@@ -23,7 +23,7 @@ Your day is already written: in the commits, in the pull requests, in the cards,
 - **A home** that starts with what waits for you: reviews to do, pull requests to merge or to repair, cards in progress.
 - **A board for each day**, ready for the stand-up, and one for each week, month, quarter and year.
 - **Trends with a meaning.** Each number has its usual value next to it, and a color only when the change is good or bad.
-- **The years side by side**, each one up to the same day, for your work, for your personal projects and for the total.
+- **The years side by side**, for the total, for your work and for your personal projects, and in words what works and what to watch.
 - **The cost of the coding agents** by project, account and model, at list price.
 - **Your notes stay yours.** The boards are in their own folder, and you show one with a line: `![[Spigolature/boards/home]]`.
 
@@ -150,7 +150,7 @@ daily = "08:30"
 ```
 
 - **`[notes.*]`** tells where your periodic notes are: `daily`, `weekly`, `monthly`, `quarterly`, `yearly`. The links of the boards then go to your notes.
-- **`[groups]`** splits the charts of the report, that compare the years: one row for each group, and then the total. The names of the groups are yours. Each text is the owner of a repository on GitHub or GitLab, a folder below your `roots`, or both with the repository, such as `my-company/shop`. The cards are only in the total.
+- **`[groups]`** splits the charts of the report, that compare the years: one row for the total, and then one for each group. The names of the groups are yours. Each text is the owner of a repository on GitHub or GitLab, a folder below your `roots`, or both with the repository, such as `my-company/shop`. The cards are only in the total.
 - **`properties = true`** writes `merged`, `reviews`, `cards`, `ai_cost` and other properties in those notes, only after the period ends. A Bases table can sort and filter them.
 - **`team`** shows how many cards each person has in progress. It has the names of your colleagues, so it is off by default. It is the work of now, and not a score.
 - **`[review]`**, with `enabled = true`, sends the digest of a quarter or of a year to a model, with a command such as `["claude", "-p"]`. It is off by default.

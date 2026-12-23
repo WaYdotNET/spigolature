@@ -47,6 +47,7 @@
 .spigo .purple { --tone: var(--color-purple); }
 .spigo .cyan { --tone: var(--color-cyan); }
 .spigo .blue { --tone: var(--color-blue); }
+.spigo .red { --tone: var(--color-red); }
 .spigo .muted { --tone: var(--text-faint); }
 .spigo small.good { color: var(--color-green); }
 .spigo small.bad { color: var(--color-red); }
@@ -70,6 +71,12 @@
 }
 .spigo h2 small {
   font-weight: normal;
+}
+.spigo h2 ~ p {
+  color: var(--text-muted);
+}
+.spigo h2 ~ p:last-child {
+  margin-bottom: 12px;
 }
 .spigo .step {
   padding: 0 6px;
@@ -166,7 +173,7 @@
   color: var(--text-normal);
 }
 
-/* A number in the years: four columns for each year, and its value under them. */
+/* A number in the years: a column and a value for each year, and four small columns for its quarters. */
 .spigo .cards:has(.growth) {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
 }
@@ -185,8 +192,19 @@
   align-items: end;
   gap: 2px;
   height: 72px;
-  margin-bottom: 4px;
   border-bottom: 1px solid var(--line);
+}
+.spigo .growth .whole + span {
+  margin-top: 4px;
+}
+.spigo .growth .whole i {
+  max-width: 44px;
+}
+.spigo .growth .whole ~ .parts {
+  height: 28px;
+}
+.spigo .growth small {
+  min-height: 1.4em;
 }
 .spigo .growth i {
   flex: 1;

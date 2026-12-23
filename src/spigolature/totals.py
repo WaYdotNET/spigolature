@@ -41,10 +41,21 @@ class Totals:
         return sum(item.cost for item in self.usage)
 
     @property
+    def merge_times(self) -> list[float]:
+        """Return the hours from the opening to the merge of each merged request."""
+        times = [request.merged - request.opened for request in self.did("merged") if request.merged and request.opened]
+        return [time.total_seconds() / 3600 for time in times]
+
+    @property
     def merge_hours(self) -> float | None:
         """Return the median time from the opening to the merge, or None with no merge."""
-        times = [request.merged - request.opened for request in self.did("merged") if request.merged and request.opened]
-        return statistics.median(time.total_seconds() / 3600 for time in times) if times else None
+        return statistics.median(self.merge_times) if self.merge_times else None
+
+    @property
+    def slow_merge_hours(self) -> float | None:
+        """Return the time that one merge in four goes over, or None with less than two merges."""
+        times = self.merge_times
+        return statistics.quantiles(times, n=4, method="inclusive")[-1] if len(times) > 1 else None
 
     @property
     def cost_of_merge(self) -> float | None:
@@ -110,6 +121,10 @@ class Book:
         end = (last.month, last.day)
         dates = (date for date in period.days if (date.month, date.day) <= end)
         return add([self.days[date] for date in dates if date in self.days], self.measured)
+
+    def between(self, first: dt.date, last: dt.date) -> Totals:
+        """Add the days from the first to the last."""
+        return add([day for date, day in self.days.items() if first <= date <= last], self.measured)
 
     def is_open(self, period: Period) -> bool:
         """Tell if a period is not complete."""

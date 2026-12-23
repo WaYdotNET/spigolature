@@ -10,7 +10,7 @@ from spigolature.periods import MONTHLY, WEEKLY, YEARLY, Period
 from spigolature.texts import Texts
 
 RECENT = 12
-COLUMNS = ("cards", "change", "commits", "requests", "repos", "sessions", "worked")
+COLUMNS = ("cards", "change", "commits", "merged", "repos", "sessions", "worked")
 
 
 def worked(kind: str, context: Context) -> list[Period]:
@@ -36,7 +36,7 @@ def row(period: Period, context: Context) -> str:
     """Return the numbers of a period."""
     totals = context.book.totals(period)
     name = html.note_link(context.links.target(period), html.text(context.texts.short_period(period)))
-    values = (totals.commits, len(totals.requests), len(totals.repos), totals.sessions, totals.days)
+    values = (totals.commits, len(totals.did("merged")), len(totals.repos), totals.sessions, totals.days)
     numbers = "".join(f"<td>{value}</td>" for value in (len(totals.cards), change(period, context), *values))
     return f"<tr><th>{name}</th>{numbers}</tr>"
 
