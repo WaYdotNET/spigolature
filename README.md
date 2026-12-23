@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/logo-dark.png">
-    <img src="docs/brand/logo.png" alt="spigolature" width="480">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/WaYdotNET/spigolature/main/docs/brand/logo-dark.png">
+    <img src="https://raw.githubusercontent.com/WaYdotNET/spigolature/main/docs/brand/logo.png" alt="spigolature" width="480">
   </picture>
 </p>
 
@@ -12,8 +12,8 @@
 Your day is already written: in the commits, in the pull requests, in the cards, in the sessions with the coding agents. `spigolature` collects it and writes it in your vault as plain notes. You type nothing, and no AI reads your data unless you ask for a review.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/home-dark.png">
-  <img src="docs/screenshots/home.png" alt="The home: reviews to do, pull requests to merge and to repair, trends, AI usage and a map of the year">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/WaYdotNET/spigolature/main/docs/screenshots/home-dark.png">
+  <img src="https://raw.githubusercontent.com/WaYdotNET/spigolature/main/docs/screenshots/home.png" alt="The home: reviews to do, pull requests to merge and to repair, trends, AI usage and a map of the year">
 </picture>
 
 *The data in the pictures is false. `spigolature demo` makes the same vault for you.*
@@ -26,7 +26,7 @@ Your day is already written: in the commits, in the pull requests, in the cards,
 - **The cost of the coding agents** by project, account and model, at list price.
 - **Your notes stay yours.** The boards are in their own folder, and you show one with a line: `![[Spigolature/boards/home]]`.
 
-<img src="docs/screenshots/month.png" alt="The board of a month">
+<img src="https://raw.githubusercontent.com/WaYdotNET/spigolature/main/docs/screenshots/month.png" alt="The board of a month">
 
 ## Try it in one minute
 
@@ -195,8 +195,8 @@ uv run ruff check
 uv run scripts/check_complexity.py src scripts tests
 ```
 
-A source is one file in `src/spigolature/sources`, and a language is one file in `src/spigolature/text`. No test uses the network. The rules of the project are in [AGENTS.md](AGENTS.md).
+A source is one file in `src/spigolature/sources`, and a language is one file in `src/spigolature/text`. No test uses the network. The rules of the project are in [AGENTS.md](https://github.com/WaYdotNET/spigolature/blob/main/AGENTS.md).
 
 ## License
 
-[MIT](LICENSE)
+[MIT](https://github.com/WaYdotNET/spigolature/blob/main/LICENSE)
