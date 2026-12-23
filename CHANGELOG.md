@@ -4,7 +4,7 @@ All notable changes to this project are in this file. The versions follow [Seman
 
 ## [Unreleased]
 
-## [0.1.0]
+## [0.1.0] - 2026-12-23
 
 The first version.
 

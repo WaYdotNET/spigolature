@@ -17,7 +17,7 @@ Each choice follows these rules. If a change breaks one of them, say it before y
 
 ## Privacy
 
-This repository will be public. Files, commits, tests and pull requests never contain company names, real cards, real pull requests, emails or paths of a real vault. Test data is false. Private pointers go in `AGENTS.local.md`.
+This repository is public. Files, commits, tests and pull requests never contain company names, real cards, real pull requests, emails or paths of a real vault. Test data is false. Private pointers go in `AGENTS.local.md`.
 
 ## Code
 
