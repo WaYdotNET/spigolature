@@ -11,6 +11,7 @@ from spigolature import config, obsidian, terminal, toml
 from spigolature.config import AGENTS, BOXES, ESSENTIAL
 from spigolature.errors import UserError
 from spigolature.files import write_changed
+from spigolature.groups import CARDS
 from spigolature.sources import claude, omp
 from spigolature.sources.git import find_repos, remotes, repos_below
 from spigolature.terminal import Option
