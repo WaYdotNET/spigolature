@@ -141,7 +141,7 @@ def make_context(config: Config, today: dt.date) -> Context:
     words, folder = texts.load(config.languages), data_folder(config)
     book = Book(store.load_all(folder), today)
     links = Links(config.vault, config.notes, words)
-    return Context(book, words, links, config.accounts, review.load_all(folder, words))
+    return Context(book, words, links, config.accounts, review.load_all(folder, words), config.groups)
 
 
 def periods_from(book: Book, since: dt.date) -> list[Period]:

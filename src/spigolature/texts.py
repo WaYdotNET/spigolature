@@ -32,6 +32,12 @@ class Texts:
         signs = str.maketrans({",": self.words["thousands"], ".": self.words["decimal"]})
         return self.say("money", amount=amount.translate(signs))
 
+    def change(self, ratio: float) -> str:
+        """Return a change: a percentage, or how many times when the value is at least the double."""
+        if ratio < 1:
+            return f"{ratio:+.0%}".replace("-", "−")
+        return f"×{1 + ratio:.1f}".replace(".", self.words["decimal"])
+
     def duration(self, hours: float) -> str:
         """Return a time in minutes, hours or days."""
         if hours < 1:

@@ -32,6 +32,7 @@ def make_config(root: Path = Path("/works"), vault: Path = Path("/vault"), **cha
         "linear": None,
         "agents": (),
         "accounts": {},
+        "groups": {},
         "documents": DocumentsConfig((), "type", "status"),
         "boxes": tuple(config.ESSENTIAL),
         "refresh": RefreshConfig(None, None, (), 600),
@@ -73,7 +74,8 @@ def make_session(title: str = "write the page", project: str = "app", number: in
     return Session("omp", f"s{number}", project, title)
 
 
-def make_context(*days: Day, today: dt.date = DATE, vault: Path = Path("/vault"), notes: dict | None = None) -> Context:
+def make_context(*days: Day, today: dt.date = DATE, vault: Path = Path("/vault"), **changes: dict) -> Context:
     """Build what a board needs from some days."""
     book = Book({day.date: day for day in days}, today)
-    return Context(book, ITALIAN, Links(vault, notes or {}, ITALIAN), {"a1": "Work"})
+    links = Links(vault, changes.get("notes", {}), ITALIAN)
+    return Context(book, ITALIAN, links, {"a1": "Work"}, groups=changes.get("groups", {}))

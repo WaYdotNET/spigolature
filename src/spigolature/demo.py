@@ -15,8 +15,9 @@ from spigolature.links import FOLDER, HOME, Links
 from spigolature.periods import ONE_DAY
 from spigolature.totals import Book
 
-DAYS = 250
+DAYS = 600
 REPOS = ("shop/storefront", "shop/checkout-api", "shop/warehouse", "me/dotfiles")
+GROUPS = {"Work": ("shop",), "Personal": ("me",)}
 WORK = (
     "add a filter by date to the orders",
     "show the stock on the product page",
@@ -60,7 +61,7 @@ class Maker:
     def request(self, day: dt.date, *did: str) -> Request:
         """Return a pull request."""
         self.number += 1
-        repo, merged = self.chance.choice(REPOS[:3]), self.moment(day)
+        repo, merged = self.chance.choice(REPOS), self.moment(day)
         opened = merged - dt.timedelta(hours=self.chance.randrange(2, 60))
         url = f"https://example.com/{repo}/pull/{self.number}"
         return Request(repo, self.number, self.subject(), url, opened, merged if "merged" in did else None, did)
@@ -76,10 +77,10 @@ class Maker:
         rows = []
         for model, price in self.chance.sample(MODELS, 2):
             tokens = [self.chance.randrange(10_000, 900_000) for _ in range(4)]
-            project = self.chance.choice(REPOS).partition("/")[2]
+            area, _, project = self.chance.choice(REPOS).partition("/")
             cost = round(price * self.chance.uniform(0.5, 3), 2)
             account = self.chance.choice(("work", "personal"))
-            rows.append(Usage("omp", account, model, "main", "shop", project, 40, *tokens, cost))
+            rows.append(Usage("omp", account, model, "main", area, project, 40, *tokens, cost))
         return rows
 
     def actions(self, day: dt.date) -> list[Request]:
@@ -180,7 +181,8 @@ def make(vault: Path, languages: Sequence[str], now: dt.datetime) -> None:
     """Write a false vault with every board and the style."""
     maker, words = Maker(now.date()), texts.load(languages)
     book = write_data(vault, maker)
-    context = Context(book, words, Links(vault, {}, words), {"work": "Work", "personal": "Personal"})
+    accounts = {"work": "Work", "personal": "Personal"}
+    context = Context(book, words, Links(vault, {}, words), accounts, groups=GROUPS)
     scan.write_boards(vault, context, min(book.days))
     scan.write_report(vault, context)
     scan.write_home(vault, BOXES, home_board.Home(context, live_data(maker, now), now))

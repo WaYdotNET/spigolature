@@ -1,10 +1,10 @@
-"""The report: every week, month and year in tables."""
+"""The report: the years side by side, then every week, month and year in tables."""
 
 from collections.abc import Sequence
 from itertools import groupby
 
 from spigolature import periods
-from spigolature.boards import html
+from spigolature.boards import growth, html
 from spigolature.boards.parts import Context
 from spigolature.periods import MONTHLY, WEEKLY, YEARLY, Period
 from spigolature.texts import Texts
@@ -62,10 +62,14 @@ def recent(kind: str, context: Context) -> str:
     return html.block(f"<h2>{title}</h2>{content}" if content else "")
 
 
-def header(texts: Texts, context: Context) -> str:
-    """Return the title and the sums of the years."""
-    years = html.block(table(worked(YEARLY, context), context))
-    return f'<div class="spigo"><header><h1>{html.text(texts.say("report_title"))}</h1></header></div>\n\n{years}'
+def header(texts: Texts) -> str:
+    """Return the title."""
+    return html.block(f"<header><h1>{html.text(texts.say('report_title'))}</h1></header>")
+
+
+def all_years(context: Context) -> str:
+    """Return the sums of the years."""
+    return html.block(table(worked(YEARLY, context), context))
 
 
 def render(context: Context) -> str:
@@ -75,4 +79,5 @@ def render(context: Context) -> str:
     )
     years = groupby(every, key=lambda period: period.label[:4])
     lists = [year_list(year, sorted(found, key=lambda period: period.first), context) for year, found in years]
-    return html.page([header(context.texts, context), recent(WEEKLY, context), recent(MONTHLY, context), *lists])
+    tables = [all_years(context), recent(WEEKLY, context), recent(MONTHLY, context)]
+    return html.page([header(context.texts), *growth.render(context), *tables, *lists])

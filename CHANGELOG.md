@@ -4,6 +4,13 @@ All notable changes to this project are in this file. The versions follow [Seman
 
 ## [Unreleased]
 
+- The report compares the last four years, each one up to the same day, with a column for each quarter.
+- `[groups]` in the config splits that comparison, for example in work and personal projects.
+- The review of a year gets the same numbers.
+- The AI cost for one merged PR counts only the PRs merged after the first day with a cost. The old number was too low.
+- A change that is good or bad has its color again. All of them were gray.
+- On a phone, the tables of the report scroll inside the page.
+
 ## [0.1.0] - 2026-12-23
 
 The first version.
