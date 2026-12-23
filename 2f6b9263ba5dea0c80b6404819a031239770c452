@@ -1,0 +1,70 @@
+{
+  "schema_version": "ai-attribution/1.2.0",
+  "base_commit_sha": "9da3f8ef58684e7d4ddc61210a806848b57e94de",
+  "sessions": {
+    "01a29e8b-c7da-7712-ac6a-cc8ad7abecc3": {
+      "agent": {
+        "tool": "omp",
+        "model": "anthropic/claude-opus-5-6"
+      },
+      "human_author": "Carlo Bertini \u003cwaydotnet@gmail.com\u003e"
+    }
+  },
+  "files": {
+    "src/spigolature/boards/growth.py": {
+      "01a29e8b-c7da-7712-ac6a-cc8ad7abecc3::ee3cf4b37544": [
+        "1-14",
+        "16-21",
+        "28-31",
+        "36-40",
+        "57-74",
+        77,
+        "93-94",
+        "97-98",
+        "101-103",
+        "109-110",
+        112,
+        "116-136",
+        "140-147",
+        149,
+        "151-155",
+        "162-166",
+        170,
+        175,
+        "177-182",
+        "184-191",
+        "193-201"
+      ]
+    },
+    "src/spigolature/groups.py": {
+      "01a29e8b-c7da-7712-ac6a-cc8ad7abecc3::21072a52412e": [
+        "1-45"
+      ]
+    },
+    "tests/test_growth.py": {
+      "01a29e8b-c7da-7712-ac6a-cc8ad7abecc3::a1330c1cc4fd": [
+        "1-25",
+        "29-79",
+        "84-89",
+        "93-94",
+        100,
+        "123-131",
+        "133-136",
+        "139-162",
+        "164-168",
+        "171-191"
+      ]
+    }
+  },
+  "turns": {
+    "01a29e8b-c7da-7712-ac6a-cc8ad7abecc3::21072a52412e": {
+      "model": "anthropic/claude-opus-5-6"
+    },
+    "01a29e8b-c7da-7712-ac6a-cc8ad7abecc3::a1330c1cc4fd": {
+      "model": "anthropic/claude-opus-5-6"
+    },
+    "01a29e8b-c7da-7712-ac6a-cc8ad7abecc3::ee3cf4b37544": {
+      "model": "anthropic/claude-opus-5-6"
+    }
+  }
+}
