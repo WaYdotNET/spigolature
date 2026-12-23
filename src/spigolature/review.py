@@ -7,12 +7,14 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from spigolature import periods
+from spigolature.boards import growth
 from spigolature.boards.parts import Context
 from spigolature.boards.period import OPEN
 from spigolature.errors import SourceError
 from spigolature.files import write_changed
 from spigolature.periods import QUARTERLY, YEARLY, Period
 from spigolature.texts import Texts
+from spigolature.totals import Totals
 
 KINDS = (QUARTERLY, YEARLY)
 TIMEOUT = 900
@@ -57,14 +59,19 @@ def is_due(old: Review | None, is_open: bool, today: dt.date) -> bool:
     return is_new_week if is_open else not old.final
 
 
-def digest(period: Period, context: Context) -> str:
-    """Return the work of a period as text for the model."""
-    totals, texts = context.book.totals(period), context.texts
+def records(totals: Totals) -> dict[str, list[str]]:
+    """Return the work of a period as lines, by title."""
     merged = [f"- {item.repo}#{item.number} {item.title}" for item in totals.did("merged")]
     cards = [f"- {card.key} {card.title} ({card.status})" for card in totals.cards]
     waiting = [f"- {item.type} {item.path} ({item.status})" for item in totals.documents if item.status in OPEN]
     repos = [f"- {repo}: {count}" for repo, count in totals.repos.most_common(20)]
-    parts = {"commits_title": repos, "merged_title": merged, "cards_title": cards, "documents_title": waiting}
+    return {"commits_title": repos, "merged_title": merged, "cards_title": cards, "documents_title": waiting}
+
+
+def digest(period: Period, context: Context) -> str:
+    """Return the work of a period as text for the model. A year comes with the numbers of the years before."""
+    years, texts = [f"- {line}" for line in growth.lines(period, context)], context.texts
+    parts = ({"growth_title": years} if years else {}) | records(context.book.totals(period))
     return "\n\n".join("\n".join([f"{texts.say(name)} ({len(rows)})", *rows[:LINES]]) for name, rows in parts.items())
 
 

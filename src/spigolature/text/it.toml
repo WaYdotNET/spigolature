@@ -125,6 +125,12 @@ day_work = "{day}: {n} tra commit e PR"
 
 tab_report = "Report"
 report_title = "Report del lavoro"
+growth_title = "Anni a confronto"
+growth_note = "Ogni anno è contato fino al {day} {month}. Le colonne sono i trimestri interi."
+growth_cost = "I dati sul costo dell'AI partono da {weekday} {day} {month} {year}. Il costo per PR conta solo le PR unite da allora."
+growth_cards = "Card: {number} nel solo {day} {month} {year}, forse per una modifica in blocco."
+everything = "Totale"
+no_group = "Senza gruppo"
 recent_weekly = "Ultime {n} settimane"
 recent_monthly = "Ultimi {n} mesi"
 column_cards = "Card"
@@ -141,7 +147,7 @@ review_note = "Scritta da un modello il {day}. Periodo {state}."
 review_prompt = """
 Scrivi la review del periodo «{period}» ({state}) per chi ha fatto questo lavoro. Rispondi solo in Markdown, in italiano, senza preamboli, con queste sezioni:
 ### Riepilogo
-Da 5 a 8 punti: dove è andato il lavoro e i risultati principali.
+Da 5 a 8 punti: dove è andato il lavoro e i risultati principali. Se ci sono gli anni a confronto, di' che cosa migliora e che cosa peggiora in ogni gruppo.
 ### Punti di miglioramento
 Da 3 a 6 punti concreti, ognuno con il dato che lo motiva.
 ### Lavoro lasciato aperto
@@ -266,6 +272,7 @@ config_no_site = "la voce «{name}» deve essere un indirizzo che inizia con htt
 config_no_duration = "«{value}» nella voce «{name}» non è una durata: usa per esempio 30m, 2h oppure off."
 config_no_time = "«{value}» nella voce «{name}» non è un orario: usa per esempio 08:30 oppure off."
 config_secret = "«{name}» non può stare nella configurazione: il file non è un posto sicuro. Il README spiega come salvarlo nel portachiavi."
+config_not_lists = "la voce «{name}» della configurazione deve avere un elenco di testi per ogni nome, per esempio Lavoro = [\"azienda\"]."
 config_not_dict = "la voce «{name}» della configurazione deve essere una tabella di testi."
 config_no_language = "la lingua «{value}» non c'è. Lingue disponibili: {known}."
 data_not_valid = "{path} non è un file di dati valido. Ripristinalo da un backup, oppure spostalo e riprova."

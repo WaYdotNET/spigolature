@@ -125,6 +125,12 @@ day_work = "{day}: {n} commits and PRs"
 
 tab_report = "Report"
 report_title = "Work report"
+growth_title = "The years side by side"
+growth_note = "Each year counts up to {month} {day}. The columns are the complete quarters."
+growth_cost = "The data of the AI cost starts on {weekday} {day} {month} {year}. The cost for one PR counts only the PRs merged from that day."
+growth_cards = "Cards: {number} only on {day} {month} {year}, maybe from one bulk change."
+everything = "Total"
+no_group = "No group"
 recent_weekly = "Last {n} weeks"
 recent_monthly = "Last {n} months"
 column_cards = "Cards"
@@ -141,7 +147,7 @@ review_note = "A model wrote it on {day}. The period is {state}."
 review_prompt = """
 Write the review of the period "{period}" ({state}) for the person who did this work. Answer only in Markdown, in English, with no introduction, with these sections:
 ### Summary
-From 5 to 8 points: where the work went, and the main results.
+From 5 to 8 points: where the work went, and the main results. If the years are side by side, tell what gets better and what gets worse in each group.
 ### What can improve
 From 3 to 6 concrete points, each with the number that supports it.
 ### Work that is still open
@@ -266,6 +272,7 @@ config_no_site = "the key {name} must be an address that starts with https://."
 config_no_duration = "{value} in the key {name} is not a duration: use for example 30m, 2h or off."
 config_no_time = "{value} in the key {name} is not a time: use for example 08:30 or off."
 config_secret = "{name} cannot be in the config: the file is not a safe place. The README tells how to save it in the keychain."
+config_not_lists = "the key {name} of the config must have a list of texts for each name, for example Work = [\"company\"]."
 config_not_dict = "the key {name} of the config must be a table of texts."
 config_no_language = "the language {value} does not exist. Languages: {known}."
 data_not_valid = "{path} is not a valid data file. Restore it from a backup, or move it and try again."

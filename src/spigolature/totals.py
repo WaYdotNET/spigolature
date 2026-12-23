@@ -23,6 +23,8 @@ class Totals:
     sessions: int
     usage: tuple[Usage, ...]
     documents: tuple[Document, ...]
+    # The merges of the days that can have a cost. The other ones make the cost of a merge too low.
+    merges_with_cost: int = 0
 
     @property
     def commits(self) -> int:
@@ -47,8 +49,7 @@ class Totals:
     @property
     def cost_of_merge(self) -> float | None:
         """Return the AI list price for one merged request, or None when one of the two is missing."""
-        merged = len(self.did("merged"))
-        return self.cost / merged if merged and self.cost else None
+        return self.cost / self.merges_with_cost if self.merges_with_cost and self.cost else None
 
 
 def has_work(day: Day) -> bool:
@@ -64,8 +65,14 @@ def best_cards(days: Iterable[Day]) -> tuple[Card, ...]:
     return tuple(cards[key] for key in sorted(cards))
 
 
-def add(days: list[Day]) -> Totals:
-    """Add some days."""
+def merges_since(days: Iterable[Day], first: dt.date | None) -> int:
+    """Count the merged requests from the first day with a cost."""
+    known = (request for day in days if first and day.date >= first for request in day.requests)
+    return len({request.key for request in known if "merged" in request.did})
+
+
+def add(days: list[Day], measured: dt.date | None = None) -> Totals:
+    """Add some days. `measured` is the first day with a cost."""
     repos: Counter[str] = Counter()
     requests: tuple[Request, ...] = ()
     for day in days:
@@ -79,21 +86,30 @@ def add(days: list[Day]) -> Totals:
         sessions=sum(len(all_sessions(day)) for day in days),
         usage=tuple(item for day in days for item in day.usage),
         documents=tuple(document for day in days for document in day.documents),
+        merges_with_cost=merges_since(days, measured),
     )
 
 
 class Book:
     """Every day that has data, and the sums of its periods."""
 
-    def __init__(self, days: dict[dt.date, Day], today: dt.date) -> None:
+    def __init__(self, days: dict[dt.date, Day], today: dt.date, measured: dt.date | None = None) -> None:
+        """Keep the days. `measured` is the first day with an AI cost, when these days are a part of a larger book."""
         self.days = days
         self.today = today
+        self.measured = measured or min((date for date, day in days.items() if day.usage), default=None)
         self.worked = sorted(date for date, day in days.items() if has_work(day))
         self.totals = cache(self.add_period)
 
     def add_period(self, period: Period) -> Totals:
         """Add the days of a period."""
-        return add([self.days[date] for date in period.days if date in self.days])
+        return add([self.days[date] for date in period.days if date in self.days], self.measured)
+
+    def until(self, period: Period, last: dt.date) -> Totals:
+        """Add the days of a year up to a day of the calendar, to compare two years that are not both complete."""
+        end = (last.month, last.day)
+        dates = (date for date in period.days if (date.month, date.day) <= end)
+        return add([self.days[date] for date in dates if date in self.days], self.measured)
 
     def is_open(self, period: Period) -> bool:
         """Tell if a period is not complete."""

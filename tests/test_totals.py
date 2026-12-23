@@ -34,9 +34,27 @@ def test_the_numbers_of_a_week():
 
 
 def test_a_week_with_no_merge_has_no_time_and_no_cost_for_a_merge():
-    totals = add([Day(DATE, usage=(make_usage(),))])
+    totals = add([Day(DATE, usage=(make_usage(),))], DATE)
 
     assert (totals.merge_hours, totals.cost_of_merge) == (None, None)
+
+
+def test_a_merge_before_the_first_cost_does_not_make_the_cost_of_a_merge_lower():
+    first = Day(DATE, requests=(make_request(1, "merged"), make_request(2, "merged")))
+    second = Day(NEXT, requests=(make_request(3, "merged"),), usage=(make_usage(cost=6.0),))
+
+    totals = Book({DATE: first, NEXT: second}, NEXT).totals(periods.of_day("weekly", DATE))
+
+    assert totals.cost_of_merge == 6.0
+
+
+def test_a_year_until_a_day_leaves_out_the_days_after_it():
+    dates = [dt.date(2025, 3, 10), dt.date(2025, 3, 11)]
+    book = Book({date: Day(date, requests=(make_request(date.day, "merged"),)) for date in dates}, DATE)
+
+    totals = book.until(periods.of_day("yearly", dates[0]), DATE)
+
+    assert [request.number for request in totals.requests] == [10]
 
 
 def test_a_document_alone_is_not_a_day_of_work():

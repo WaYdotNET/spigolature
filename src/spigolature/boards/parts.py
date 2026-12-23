@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from spigolature import links, periods
 from spigolature.boards import html
 from spigolature.days import ESTIMATE, Card, Document, Request, Usage
+from spigolature.groups import Groups
 from spigolature.links import Links
 from spigolature.periods import Period
 from spigolature.sources.agents import list_prices_date
@@ -20,13 +21,14 @@ ACTIONS = ("opened", "merged", "reviewed")
 
 @dataclass(frozen=True)
 class Context:
-    """What every board needs: the data, the words, the links, the names of the accounts and the reviews."""
+    """What every board needs: the data, the words, the links, the names of the accounts, the reviews and the groups."""
 
     book: Book
     texts: Texts
     links: Links
     accounts: dict[str, str]
     reviews: dict[str, str] = field(default_factory=dict)
+    groups: Groups = field(default_factory=dict)
 
 
 # ---------------------------------------------------------------- names

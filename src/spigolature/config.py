@@ -10,6 +10,7 @@ from zoneinfo import ZoneInfo
 
 from spigolature import periods, texts
 from spigolature.errors import UserError
+from spigolature.groups import Groups
 from spigolature.links import NoteName
 
 DEFAULT_PATH = Path("~/.config/spigolature/config.toml").expanduser()
@@ -20,6 +21,12 @@ ESSENTIAL = ["reviews", "changes", "cards", "trends"]
 DURATION = re.compile(r"([1-9]\d*)(m|h)")
 UNITS = {"m": 60, "h": 3600}
 OFF = "off"
+
+
+class Lists:
+    """The type of a table that has a list of texts for each name."""
+
+
 # Every key of the file, with its type and its value when the user leaves it out.
 KEYS: dict[str, tuple[type, object]] = {
     "vault": (str, REQUIRED),
@@ -39,6 +46,7 @@ KEYS: dict[str, tuple[type, object]] = {
     "linear.team": (str, ""),
     "ai.sources": (list, []),
     "ai.accounts": (dict, {}),
+    "groups": (Lists, {}),
     "documents.folders": (list, []),
     "documents.type_key": (str, "type"),
     "documents.status_key": (str, "status"),
@@ -105,6 +113,7 @@ class Config:
     linear: str | None
     agents: tuple[str, ...]
     accounts: dict[str, str]
+    groups: Groups
     documents: DocumentsConfig
     boxes: tuple[str, ...]
     refresh: RefreshConfig
@@ -140,8 +149,15 @@ def check_known(name: str) -> None:
         raise UserError("config_secret" if name.endswith("token") else "config_unknown", name=name)
 
 
+def has_lists(value: object) -> bool:
+    """Tell if a value is a table that has a list of texts for each name."""
+    return isinstance(value, dict) and all(item and has_type(item, list) for item in value.values())
+
+
 def has_type(value: object, kind: type) -> bool:
     """Tell if a value has the right type. A list and a table have only texts."""
+    if kind is Lists:
+        return has_lists(value)
     items = value.values() if isinstance(value, dict) else value if isinstance(value, list) else ()
     return isinstance(value, kind) and all(isinstance(item, str) and item for item in items)
 
@@ -161,7 +177,7 @@ def checked(name: str, values: dict) -> object:
     if default is REQUIRED:
         check_present(name, value)
     if not has_type(value, kind):
-        raise UserError(f"config_not_{kind.__name__}", name=name)
+        raise UserError(f"config_not_{kind.__name__.lower()}", name=name)
     return value
 
 
@@ -285,6 +301,7 @@ def load(path: Path) -> Config:
         linear=values["linear.team"] if values["linear.enabled"] else None,
         agents=choices("ai.sources", values["ai.sources"], AGENTS),
         accounts=values["ai.accounts"],
+        groups={name: tuple(patterns) for name, patterns in values["groups"].items()},
         documents=documents_config(values, vault),
         boxes=choices("home.boxes", values["home.boxes"], BOXES),
         refresh=refresh_config(values),
