@@ -167,6 +167,9 @@
 }
 
 /* A number in the years: four columns for each year, and its value under them. */
+.spigo .cards:has(.growth) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+}
 .spigo .growth {
   display: flex;
   gap: 8px;
