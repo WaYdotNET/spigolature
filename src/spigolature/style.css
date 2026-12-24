@@ -1,6 +1,10 @@
 /* spigolature: the style of the boards. Every color comes from the Obsidian theme. */
 
-/* A board starts with its own title. */
+/* A board starts with its own title. Obsidian reads the two variables in a rule that wins over the next one. */
+.spigolature {
+  --metadata-display-editing: none;
+  --metadata-display-reading: none;
+}
 .spigolature :is(.inline-title, .metadata-container) {
   display: none;
 }

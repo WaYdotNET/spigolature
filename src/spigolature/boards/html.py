@@ -74,5 +74,8 @@ def listing(items: Iterable[str]) -> list[str]:
 
 
 def callout(kind: str, title: str, lines: Sequence[str]) -> str:
-    """Return a closed callout, or nothing when it has no lines."""
-    return "\n> ".join([f"> [!spigo-{kind}]- {title}", *lines]) if lines else ""
+    """Return a closed callout, or nothing when it is empty.
+
+    Its HTML is on one line. In Live Preview, Obsidian shows the HTML of more lines out of the callout.
+    """
+    return f"> [!spigo-{kind}]- {title}\n> {''.join(lines)}" if lines else ""

@@ -25,15 +25,12 @@ def test_the_repositories_and_the_list_of_the_commits():
         '<div class="row"><span title="team/app">app</span><i style="width:100%"></i><b>2</b></div>'
         '<div class="row"><span title="me/notes">notes</span><i style="width:50%"></i><b>1</b></div>'
     ) in page
-    assert page.endswith("""> [!spigo-commits]- Commit (3)
-> <p><b>app</b></p><ul>
-> <li>add a page</li>
-> <li>fix the page</li>
-> </ul>
-> <p><b>notes</b></p><ul>
-> <li>write</li>
-> </ul>
-""")
+    # The list is one line: in Live Preview, HTML on more lines goes out of its callout.
+    assert page.endswith(
+        "> [!spigo-commits]- Commit (3)\n"
+        "> <p><b>app</b></p><ul><li>add a page</li><li>fix the page</li></ul>"
+        "<p><b>notes</b></p><ul><li>write</li></ul>\n"
+    )
 
 
 def test_the_requests_are_in_two_boxes():
@@ -79,7 +76,7 @@ def test_the_cards_the_documents_and_the_sessions():
     )
 
     assert (
-        '> <li><a class="external-link" href="https://example.com/1">SHOP-1</a> The total <small>Done</small></li>'
+        '<li><a class="external-link" href="https://example.com/1">SHOP-1</a> The total <small>Done</small></li>'
         in page
     )
     assert 'href="plans/2026-03-10-new-page">new page</a> <small>plan · draft</small></li>' in page
@@ -116,7 +113,7 @@ def test_two_repositories_with_the_same_short_name_stay_separate():
     ],
 )
 def test_a_subject_shows_as_it_is(subject, shown):
-    assert f"\n> <li>{shown}</li>\n" in render(commits=(make_commit(subject=subject),))
+    assert f"<ul><li>{shown}</li></ul>" in render(commits=(make_commit(subject=subject),))
 
 
 @pytest.mark.parametrize("text", ["<b>x</b>", 'x"><b>y'])
