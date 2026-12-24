@@ -149,3 +149,11 @@ def test_the_board_of_a_normal_day_has_at_most_16_kb():
 
 def test_the_style_has_at_most_12_kb():
     assert len(files("spigolature").joinpath("style.css").read_bytes()) <= 12 * 1024
+
+
+def test_the_closed_lists_take_a_callout_color_of_obsidian():
+    """Old versions of Obsidian want three numbers in this variable, and new ones want a color."""
+    style = files("spigolature").joinpath("style.css").read_text(encoding="utf-8")
+
+    assert "--callout-color: var(--callout-example);" in style
+    assert "-rgb" not in style

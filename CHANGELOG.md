@@ -4,6 +4,10 @@ All notable changes to this project are in this file. The versions follow [Seman
 
 ## [Unreleased]
 
+- The closed lists under a board have their color again in Obsidian 1.16, and keep it in the older versions.
+- The links to other notes have the colors of the board, and not the ones of Obsidian.
+- In a narrow page, the names next to the bars are not cut, six numbers are two lines of three, and a box with bars is as tall as its content.
+
 ## [0.2.0] - 2026-12-23
 
 - The report starts with one screen: the last three years, how the numbers move, what works and what to watch. The numbers decide the notes, with no AI.

@@ -30,6 +30,10 @@
   text-decoration: none;
   /* Some themes paint the links with a fill color, which wins over `color`. */
   -webkit-text-fill-color: currentColor;
+  /* Obsidian paints its own links with these, and its rule wins over the ones of a board. */
+  --link-color: currentColor;
+  --link-color-hover: currentColor;
+  --link-decoration: none;
 }
 .spigo a:hover {
   text-decoration: underline;
@@ -80,6 +84,7 @@
   margin-bottom: 12px;
 }
 .spigo .step {
+  --link-color: var(--text-muted);
   padding: 0 6px;
   font-size: 1.7em;
   color: var(--text-muted);
@@ -95,12 +100,16 @@
   margin-left: auto;
 }
 .spigo nav a {
+  --link-color: var(--text-muted);
+  --link-color-hover: var(--text-normal);
+  --link-decoration-hover: none;
   padding: 2px 12px;
   border: 1px solid var(--line);
   border-radius: 99px;
   color: var(--text-muted);
 }
 .spigo nav .here {
+  --link-color: var(--text-normal);
   border-color: var(--tone);
   color: var(--text-normal);
   font-weight: bold;
@@ -156,6 +165,13 @@
   background: var(--tone);
 }
 
+/* Six numbers are two lines of three, and not a line of four and one of two. */
+@container (min-width: 519px) and (max-width: 1049px) {
+  .spigo .tiles:has(> .tile:nth-child(6):last-child) {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
 /* Boxes. */
 .spigo .cards {
   display: grid;
@@ -178,6 +194,18 @@
   margin-bottom: 8px;
   font-size: 1.05em;
   color: var(--text-normal);
+}
+
+/* Boxes with bars: more room for the names, and each box as tall as its content. */
+.spigo .cards:has(.row) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  align-items: start;
+}
+/* The last box of three takes the whole second line. */
+@container (min-width: 532px) and (max-width: 803px) {
+  .spigo .cards:has(.row) > .card:nth-child(3):last-child {
+    grid-column: 1 / -1;
+  }
 }
 
 /* The numbers of some years together: the names on the left, a group of bars for each year on the right. */
@@ -318,7 +346,7 @@
 /* A name, its bar and its number. */
 .spigo .row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 45% auto;
+  grid-template-columns: minmax(0, 1fr) minmax(24px, 30%) minmax(2.5ch, auto);
   align-items: center;
   gap: 12px;
   padding: 6px 0;
@@ -463,7 +491,7 @@
 /* The closed lists under a board. */
 .callout[data-callout^="spigo-"] {
   --callout-icon: lucide-list;
-  --callout-color: var(--color-accent-rgb, var(--color-purple-rgb));
+  --callout-color: var(--callout-example);
   margin: 6px 0;
   font-size: var(--font-ui-small);
 }
