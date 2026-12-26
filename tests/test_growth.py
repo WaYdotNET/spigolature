@@ -172,7 +172,7 @@ def test_every_table_is_in_a_closed_list():
     page = report.render(make_context(merged(LAST_YEAR, 1), merged(DATE, 2)))
 
     with_table = [line for line in page.splitlines() if "<table>" in line]
-    assert len(with_table) == 7
+    assert page.count("<table>") == 7
     assert [line for line in with_table if not line.startswith("> ")] == []
 
 
