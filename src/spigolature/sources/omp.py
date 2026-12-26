@@ -6,8 +6,10 @@ from dataclasses import dataclass, field
 from functools import cache
 from pathlib import Path
 
+from spigolature.config import Config
 from spigolature.days import first_of
-from spigolature.sources import Answer, Scope, Source, agents
+from spigolature.live import OpenSession
+from spigolature.sources import Answer, Scope, Source, agents, endings
 from spigolature.sources.agents import Found, Place, Reply, Tokens
 
 NAME = "omp"
@@ -109,4 +111,9 @@ def collect(scope: Scope) -> Answer:
     return agents.answer(NAME, first_of(replies, lambda reply: reply.id), unknown, scope)
 
 
-SOURCE = Source(NAME, lambda config: NAME in config.agents, collect, slow=True)
+def open_sessions(config: Config) -> list[OpenSession]:
+    """Return the last sessions that do not work now."""
+    return endings.open_sessions(NAME, root(), config)
+
+
+SOURCE = Source(NAME, lambda config: NAME in config.agents, collect, slow=True, live={"sessions": open_sessions})

@@ -32,6 +32,8 @@ WORK = (
 KINDS = ("feat", "fix", "docs", "refactor", "perf")
 PEOPLE = ("Ada", "Grace", "Linus", "Margaret")
 MODELS = (("claude-opus-5", 9.0), ("claude-sonnet-5", 2.5), ("claude-haiku-4-5", 0.4))
+ROLES = {"claude-opus-5": "main", "claude-sonnet-5": "subagent", "claude-haiku-4-5": "service"}
+TOOLS = {"work": "omp", "personal": "claude"}
 STATES = ("In Progress", "In Review", "Done")
 
 
@@ -81,7 +83,7 @@ class Maker:
         tokens = [self.chance.randrange(10_000, 900_000) for _ in range(4)]
         area, _, project = self.chance.choice(REPOS).partition("/")
         cost, account = self.cost(price, day), self.chance.choice(("work", "personal"))
-        return Usage("omp", account, model, "main", area, project, 40, *tokens, cost)
+        return Usage(TOOLS[account], account, model, ROLES[model], area, project, 40, *tokens, cost)
 
     def usage(self, day: dt.date) -> list[Usage]:
         """Return the AI usage of a day."""
@@ -152,6 +154,22 @@ def open_cards(maker: Maker, number: int) -> list[live.OpenCard]:
     return [live.OpenCard(*vars(maker.card("In Progress")).values(), person, changed) for person in people]
 
 
+# Each session that waits for the user, with the hours from its last message.
+WAITING = (
+    ("omp", "storefront", WORK[1], live.QUESTION, 1),
+    ("claude", "checkout-api", WORK[2], live.STOPPED, 5),
+    ("omp", "dotfiles", WORK[7], live.FINISHED, 3),
+)
+
+
+def open_sessions(now: dt.datetime) -> list[live.OpenSession]:
+    """Return the sessions that wait for the user."""
+    return [
+        live.OpenSession(tool, title, project, title.capitalize(), ending, now - dt.timedelta(hours=hours))
+        for tool, project, title, ending, hours in WAITING
+    ]
+
+
 def live_data(maker: Maker, now: dt.datetime) -> live.Live:
     """Return what is open now."""
     team = open_cards(maker, 11)
@@ -160,6 +178,7 @@ def live_data(maker: Maker, now: dt.datetime) -> live.Live:
         ("github", "reviews"): [open_request(maker, days) for days in (1, 2, 5)],
         ("jira", "cards"): team[:4],
         ("jira", "team"): team,
+        ("omp", "sessions"): open_sessions(now),
     }
     return {key: live.Part(now, records) for key, records in parts.items()}
 

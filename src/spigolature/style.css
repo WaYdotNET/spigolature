@@ -363,6 +363,19 @@
   background: var(--tone);
 }
 
+/* A row of the ranking, with its change. The numbers have a fixed width, so the bars start at the same place. */
+.spigo .rank {
+  grid-template-columns: minmax(0, 1fr) 14% 8ch 6ch;
+  gap: 8px;
+}
+.spigo .rank :is(b, small) {
+  text-align: right;
+  white-space: nowrap;
+}
+.spigo .rank + p {
+  margin-top: 8px;
+}
+
 /* One bar with a color for each part. */
 .spigo .bar {
   display: flex;

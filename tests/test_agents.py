@@ -1,12 +1,13 @@
 """The sources of the coding agents, with false session files."""
 
 import json
+import os
 from pathlib import Path
 
 import pytest
 from factories import make_config, make_scope
 
-from spigolature.sources import claude, omp
+from spigolature.sources import claude, endings, omp
 
 TIME = "2026-03-10T09:00:00Z"
 
@@ -27,6 +28,18 @@ def read(works):
 def only(answer, kind):
     """Return the records of a kind without their day."""
     return [record for _, record in answer.records[kind]]
+
+
+@pytest.fixture
+def ending_of(works):
+    """Return a function that writes a session, and tells how it ended."""
+    settings = make_config(works, agents=("claude", "omp"))
+
+    def read(path, source, *records):
+        write(path, *records)
+        return [session.ending for session in source.open_sessions(settings)]
+
+    return read
 
 
 # ---------------------------------------------------------------- Claude Code
@@ -192,6 +205,79 @@ def test_another_provider_is_its_own_account(read, works):
     write(omp_file(), omp_session(works), omp_answer(provider="openrouter"))
 
     assert [row.account for row in only(read(omp), "usage")] == ["openrouter"]
+
+
+# ---------------------------------------------------------------- how a session ended
+
+
+def turn(role, *blocks, **message):
+    """Build a message of omp. A block is a text, or the name of a tool that it calls."""
+    content = [{"type": "toolCall", "name": name} for name in blocks]
+    return {"type": "message", "timestamp": TIME, "message": {"role": role, "content": content, **message}}
+
+
+def claude_turn(role, content, **changes):
+    """Build a message of Claude Code."""
+    return {"type": role, "timestamp": TIME, "message": {"role": role, "content": content}, **changes}
+
+
+@pytest.mark.parametrize(
+    ("last", "endings_found"),
+    [
+        (turn("assistant", stopReason="stop"), ["finished"]),
+        (turn("assistant", "ask", stopReason="toolUse"), ["question"]),
+        (turn("assistant", "bash", stopReason="toolUse"), []),
+        (turn("assistant", "bash", stopReason="aborted"), ["stopped"]),
+        (turn("assistant", stopReason="error"), ["stopped"]),
+        (turn("toolResult"), []),
+        (turn("user"), ["no_answer"]),
+    ],
+    ids=["end", "question", "tool", "aborted", "error", "result", "user"],
+)
+def test_how_a_session_of_omp_ended(ending_of, works, last, endings_found):
+    assert ending_of(omp_file(), omp, omp_session(works), turn("user"), last) == endings_found
+
+
+@pytest.mark.parametrize(
+    ("last", "endings_found"),
+    [
+        (claude_turn("assistant", [{"type": "text", "text": "done"}]), ["finished"]),
+        (claude_turn("assistant", [{"type": "tool_use", "name": "AskUserQuestion"}]), ["question"]),
+        (claude_turn("assistant", [{"type": "tool_use", "name": "Bash"}]), []),
+        (claude_turn("user", [{"type": "tool_result"}]), []),
+        (claude_turn("user", "please go on"), ["no_answer"]),
+        (claude_turn("user", [{"type": "text", "text": "[Request interrupted by user]"}]), ["stopped"]),
+        (claude_turn("assistant", [], entrypoint="sdk-cli"), []),
+    ],
+    ids=["end", "question", "tool", "result", "user", "interrupted", "program"],
+)
+def test_how_a_session_of_claude_code_ended(ending_of, last, endings_found):
+    assert ending_of(claude_file(), claude, claude_turn("user", "start"), last) == endings_found
+
+
+def test_the_copies_and_the_subagents_of_claude_code_are_not_the_last_message(ending_of):
+    end = claude_turn("assistant", [{"type": "text", "text": "done"}])
+    copy = {"type": "api-request-blob", "timestamp": TIME, "message": {"role": "user", "content": "start"}}
+    subagent = claude_turn("user", "help me", isSidechain=True)
+
+    assert ending_of(claude_file(), claude, end, copy, subagent) == ["finished"]
+
+
+def test_a_large_file_gives_the_title_of_its_start_and_the_message_of_its_end(works, monkeypatch):
+    monkeypatch.setattr(endings, "START", 300)
+    monkeypatch.setattr(endings, "END", 400)
+    write(omp_file(), omp_session(works), *[turn("toolResult")] * 50, turn("assistant", stopReason="stop"))
+
+    (session,) = omp.open_sessions(make_config(works, agents=("omp",)))
+
+    assert (session.title, session.project, session.ending) == ("write the page", "app", "finished")
+
+
+def test_an_old_file_is_not_an_open_session(works):
+    write(omp_file(), omp_session(works), turn("assistant", stopReason="stop"))
+    os.utime(omp_file(), (0, 0))
+
+    assert omp.open_sessions(make_config(works, agents=("omp",))) == []
 
 
 def test_a_line_that_is_not_complete_is_not_a_problem(read, works):

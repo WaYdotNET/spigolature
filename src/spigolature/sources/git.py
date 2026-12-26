@@ -62,6 +62,20 @@ def root_name(path: Path, root: Path) -> str:
     return root.name if path == root else path.relative_to(root).as_posix()
 
 
+def repository_of(name: str, roots: Sequence[Path]) -> str:
+    """Return the repository that has a folder below a root, or nothing when none has it.
+
+    A folder that is not there any more keeps its name: it can be a repository that the user deleted.
+    """
+    root = next((root for root in roots if (root / name).is_dir()), None)
+    if root is None:
+        return name
+    folder = root / name
+    above = (path for path in (folder, *folder.parents) if path.is_relative_to(root))
+    found = next((path for path in above if (path / ".git").exists()), None)
+    return root_name(found, root) if found else ""
+
+
 def find_repos(config: GitConfig) -> dict[str, Path]:
     """Name each repository with its path from the root, or from the home when another root already has that name."""
     roots: dict[Path, Path] = {}

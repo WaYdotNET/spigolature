@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from spigolature import links, periods
 from spigolature.boards import html
 from spigolature.days import ESTIMATE, Card, Document, Request, Usage
-from spigolature.groups import Groups
+from spigolature.groups import Groups, place
 from spigolature.links import Links
 from spigolature.periods import Period
 from spigolature.sources.agents import list_prices_date
@@ -23,7 +23,8 @@ ACTIONS = ("opened", "merged", "reviewed")
 class Context:
     """What every board needs: the data, the words, the links, the names of the accounts, the reviews and the groups.
 
-    `opens` is the group of the report that the home links, or an empty text for everything.
+    `opens` is the group of the report that the home links, or an empty text for everything. `repository_of` gives the
+    repository of a folder, or an empty text for a folder that is not in one.
     """
 
     book: Book
@@ -33,6 +34,7 @@ class Context:
     reviews: dict[str, str] = field(default_factory=dict)
     groups: Groups = field(default_factory=dict)
     opens: str = ""
+    repository_of: Callable[[str], str] = str
 
 
 # ---------------------------------------------------------------- names
@@ -195,11 +197,19 @@ def share_bar(title: str, parts: list[tuple[str, float]], percent: bool = True) 
     return f'{html.paragraph(title)}<div class="bar">{bar}</div><div class="legend">{legend}</div>'
 
 
-def splits(context: Context) -> dict[str, Callable[[Usage], str]]:
+def project_names(usage: Iterable[Usage], context: Context) -> dict[str, str]:
+    """Return the name of each folder with some usage: its repository, or the folder itself when it is not in one."""
+    repos = {folder: context.repository_of(folder) for folder in {place(row): None for row in usage}}
+    names = short_names({repo: None for repo in repos.values() if repo})
+    return {folder: names.get(repo) or context.texts.say("folder", name=folder) for folder, repo in repos.items()}
+
+
+def splits(usage: Sequence[Usage], context: Context) -> dict[str, Callable[[Usage], str]]:
     """Return the ways to split the usage."""
     accounts, unknown = context.accounts, context.texts.say("no_account")
+    projects = project_names(usage, context)
     return {
-        "projects": lambda row: row.project,
+        "projects": lambda row: projects[place(row)],
         "accounts": lambda row: accounts.get(row.account, row.account) or unknown,
         "models": lambda row: short_model(row.model),
     }
@@ -216,6 +226,7 @@ def usage_card(usage: Sequence[Usage], context: Context, days: str = "") -> str:
     texts, cost = context.texts, total_cost(usage)
     if not cost:
         return ""
-    bars = [share_bar(texts.say(f"usage_{name}"), shares(usage, name_of)) for name, name_of in splits(context).items()]
+    ways = splits(usage, context).items()
+    bars = [share_bar(texts.say(f"usage_{name}"), shares(usage, name_of)) for name, name_of in ways]
     title, note = texts.say("usage_title", cost=texts.money(cost)), usage_note(usage, texts)
     return html.card(html.text(" · ".join(filter(None, (title, days)))), [*bars, f"<small>{html.text(note)}</small>"])

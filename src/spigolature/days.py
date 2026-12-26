@@ -97,6 +97,11 @@ class Usage:
     cache_write: int
     cost: float
 
+    @property
+    def tokens(self) -> int:
+        """Return all the tokens. Most of them are the ones that the cache gives again."""
+        return self.input + self.output + self.cache_read + self.cache_write
+
 
 @dataclass(frozen=True)
 class Document:

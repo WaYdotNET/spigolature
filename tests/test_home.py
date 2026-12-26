@@ -11,7 +11,7 @@ from spigolature.boards import home
 from spigolature.boards.home import Home
 from spigolature.days import Day, Document
 from spigolature.errors import SourceError
-from spigolature.live import OpenCard, OpenRequest, Part
+from spigolature.live import OpenCard, OpenRequest, OpenSession, Part
 
 MOMENT = dt.datetime.fromisoformat(NOW)
 YESTERDAY = DATE - dt.timedelta(days=1)
@@ -33,10 +33,63 @@ def open_card(person="Bob", updated=1):
     return OpenCard("SHOP-1", "The total", "In Progress", "https://example.com/c", person, days_ago(updated))
 
 
+def open_session(title="write the page", ending="stopped", hours=5, number=1):
+    """Build a session that does not work now."""
+    return OpenSession("claude", f"s{number}", "app", title, ending, MOMENT - dt.timedelta(hours=hours))
+
+
 def render(boxes, records=None, *days):
     """Render a home with some live data."""
     parts = {("github", box): Part(MOMENT, found) for box, found in (records or {}).items()}
     return home.render(boxes, Home(make_context(*days), parts, MOMENT))
+
+
+@pytest.mark.parametrize(
+    ("ending", "hours", "waits"),
+    [
+        ("question", 72, True),
+        ("question", 72.1, False),
+        ("stopped", 72, True),
+        ("finished", 24, True),
+        ("finished", 24.1, False),
+        ("no_answer", 0.1, False),
+        ("no_answer", 0.2, True),
+        ("finished", -0.1, True),
+    ],
+)
+def test_how_long_a_session_waits(ending, hours, waits):
+    assert open_session(ending=ending, hours=hours).waits(MOMENT) is waits
+
+
+def test_the_sessions_that_wait_start_with_the_questions():
+    found = [open_session("the end", "finished", 1), open_session("a choice", "question", 9)]
+
+    page = render(["sessions"], {"sessions": found})
+
+    assert "<b>2</b><span>Sessioni che aspettano te</span>" in page
+    assert "<span>a choice</span><small>app · Claude Code · domanda aperta · 9 h fa</small>" in page
+    assert page.index("a choice") < page.index("the end")
+
+
+def test_two_sessions_with_the_same_title_count_one_time_with_the_last_one():
+    found = [open_session("same", "finished", 1, number=1), open_session("same", "stopped", 9, number=2)]
+
+    page = render(["sessions"], {"sessions": found})
+
+    assert page.count("<span>same</span>") == 1
+    assert "turno finito · 1 h fa" in page
+
+
+def test_a_session_that_ended_during_the_scan_has_no_negative_age():
+    page = render(["sessions"], {"sessions": [open_session(ending="finished", hours=-0.1)]})
+
+    assert "turno finito · 0 min fa" in page
+
+
+def test_two_sessions_with_no_title_stay_separate():
+    found = [open_session("", number=1), open_session("", number=2)]
+
+    assert render(["sessions"], {"sessions": found}).count("<span>senza titolo</span>") == 2
 
 
 @pytest.mark.parametrize(
@@ -146,13 +199,28 @@ def test_the_trends_compare_the_last_seven_days_with_the_weeks_before():
     assert '<b>4</b><span>PR unite</span><small class="good">↑ di solito 1</small>' in render(["trends"], None, *days)
 
 
+def test_the_ranking_compares_the_last_thirty_days_with_the_thirty_before():
+    usage = {1: 2, 30: 2, 31: 1, 60: 1, 61: 9}
+    days = [
+        Day(date, usage=(make_usage(input=number * 1000, output=0, cache_read=0, cache_write=0),))
+        for ago, number in usage.items()
+        for date in [DATE - dt.timedelta(days=ago)]
+    ]
+
+    assert "<b>4,0 mila</b><small>×2,0</small>" in render(["ai"], None, *days)
+
+
 # ---------------------------------------------------------------- cache
 
 KEY = ("github", "open")
 
 
 def test_the_cache_gives_back_the_same_data(tmp_path):
-    data = {KEY: Part(MOMENT, [open_request()]), ("jira", "cards"): Part(MOMENT, [open_card()], failed=True)}
+    data = {
+        KEY: Part(MOMENT, [open_request()]),
+        ("jira", "cards"): Part(MOMENT, [open_card()], failed=True),
+        ("claude", "sessions"): Part(MOMENT, [open_session()]),
+    }
 
     live.save(tmp_path / "live.json", data)
 
@@ -180,5 +248,6 @@ def test_a_source_that_fails_keeps_its_last_good_answer_and_the_home_says_it():
 def test_the_words_of_the_live_data_are_in_the_language_files():
     keys = [f"problem_{name}" for name in (live.CONFLICT, live.CHANGES, live.CHECKS)]
     keys += [f"step_{step}_short" for step in live.STEPS]
+    keys += [f"ending_{ending}" for ending in live.ENDINGS]
 
     assert all(key in ITALIAN.words for key in keys)

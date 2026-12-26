@@ -3,7 +3,9 @@
 import re
 from pathlib import Path
 
-from spigolature.sources import Answer, Scope, Source, agents
+from spigolature.config import Config
+from spigolature.live import OpenSession
+from spigolature.sources import Answer, Scope, Source, agents, endings
 from spigolature.sources.agents import Found, Place, Reply, Tokens
 
 NAME = "claude"
@@ -62,4 +64,9 @@ def collect(scope: Scope) -> Answer:
     return agents.answer(NAME, list({reply.id: reply for reply in replies}.values()), unknown, scope)
 
 
-SOURCE = Source(NAME, lambda config: NAME in config.agents, collect, slow=True)
+def open_sessions(config: Config) -> list[OpenSession]:
+    """Return the last sessions that do not work now."""
+    return endings.open_sessions(NAME, root(), config)
+
+
+SOURCE = Source(NAME, lambda config: NAME in config.agents, collect, slow=True, live={"sessions": open_sessions})

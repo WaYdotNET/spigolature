@@ -4,6 +4,13 @@ All notable changes to this project are in this file. The versions follow [Seman
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-26
+
+- The home shows the sessions of Claude Code and omp that wait for you: an open question, a stop, a message with no answer, and a turn that finished in the last day. If you have `[home]` in your config, add `"sessions"` to `boxes`.
+- The box `ai` of the home is now a ranking by tokens of the last 30 days: the tools, the models and the projects, with the change from the 30 days before, and who does the work. The costs by account stay in the boards of the periods.
+- Two projects with the same short name are two projects in the AI usage. Before, their costs were one sum.
+- A folder that is not a repository, such as the one that has all your repositories, is not a project. The ranking shows its tokens in a line below the projects.
+
 ## [0.2.2] - 2026-12-26
 
 - After an upgrade, the next scan or `spigolature render` updates the style in the vault. Before, only `init` did it, so an upgrade did not bring the fixes of the style. A style that you changed stays as it is.
