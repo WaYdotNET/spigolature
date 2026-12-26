@@ -4,6 +4,10 @@ All notable changes to this project are in this file. The versions follow [Seman
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-26
+
+- After an upgrade, the next scan or `spigolature render` updates the style in the vault. Before, only `init` did it, so an upgrade did not bring the fixes of the style. A style that you changed stays as it is.
+
 ## [0.2.1] - 2026-12-26
 
 Thanks to [Marco Zuccaroli](https://github.com/mzuccaroli) for all the fixes of this version ([#11](https://github.com/WaYdotNET/spigolature/pull/11)).
