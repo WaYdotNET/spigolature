@@ -67,7 +67,7 @@ def test_the_sessions_that_wait_start_with_the_questions():
     page = render(["sessions"], {"sessions": found})
 
     assert "<b>2</b><span>Sessioni che aspettano te</span>" in page
-    assert "<span>a choice</span><small>app · Claude Code · domanda aperta · 9 h fa</small>" in page
+    assert "<span>a choice</span><small>app · Claude Code · domanda aperta · alle 09:00</small>" in page
     assert page.index("a choice") < page.index("the end")
 
 
@@ -77,13 +77,23 @@ def test_two_sessions_with_the_same_title_count_one_time_with_the_last_one():
     page = render(["sessions"], {"sessions": found})
 
     assert page.count("<span>same</span>") == 1
-    assert "turno finito · 1 h fa" in page
+    assert "turno finito · alle 17:00" in page
 
 
-def test_a_session_that_ended_during_the_scan_has_no_negative_age():
-    page = render(["sessions"], {"sessions": [open_session(ending="finished", hours=-0.1)]})
+def test_a_session_of_another_day_has_its_day():
+    page = render(["sessions"], {"sessions": [open_session(hours=20)]})
 
-    assert "turno finito · 0 min fa" in page
+    assert "interrotta · il 09/03 alle 22:00" in page
+
+
+def test_the_row_of_a_session_does_not_change_with_the_clock():
+    session = open_session()
+
+    rows = {
+        home.session_row(session, Home(make_context(), {}, now)) for now in (MOMENT, MOMENT + dt.timedelta(hours=1))
+    }
+
+    assert len(rows) == 1
 
 
 def test_two_sessions_with_no_title_stay_separate():

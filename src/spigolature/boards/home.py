@@ -162,12 +162,17 @@ def request_rows(requests: Sequence[OpenRequest], note: Callable[[OpenRequest], 
     ]
 
 
+def moment(time: dt.datetime, home: Home) -> str:
+    """Return the hour of a moment, with its day when it is not today. An age is wrong some minutes after the scan."""
+    local = time.astimezone(home.now.tzinfo)
+    key = "moment_today" if local.date() == home.today else "moment_day"
+    return home.say(key, day=f"{local:%d/%m}", time=f"{local:%H:%M}")
+
+
 def session_row(session: OpenSession, home: Home) -> str:
     """Return a session with its project, its tool, how it ended and when."""
-    texts = home.context.texts
-    time = texts.duration(session.age(home.now).total_seconds() / 3600)
     tool, how = home.say(f"source_{session.tool}"), home.say(f"ending_{session.ending}")
-    note = f"{session.project} · {tool} · {how} · {home.say('time_ago', time=time)}"
+    note = f"{session.project} · {tool} · {how} · {moment(session.updated, home)}"
     return html.item(f"<span>{html.text(session.title or home.say('no_title'))}</span>", note)
 
 
