@@ -20,11 +20,11 @@ Your day is already written: in the commits, in the pull requests, in the cards,
 
 ## What you get
 
-- **A home** that starts with what waits for you: reviews to do, pull requests to merge or to repair, cards in progress.
+- **A home** that starts with what waits for you: sessions of the agents, reviews to do, pull requests to merge or to repair, cards in progress.
 - **A board for each day**, ready for the stand-up, and one for each week, month, quarter and year.
 - **Trends with a meaning.** Each number has its usual value next to it, and a color only when the change is good or bad.
 - **A report on one screen**: the last three years side by side, how the numbers move, what works and what to watch. There is one for your work, one for your personal projects and one for everything.
-- **The cost of the coding agents** by project, account and model, at list price.
+- **The use of the coding agents**: a ranking of the tools, the models and the projects by tokens, and the cost by project, account and model, at list price.
 - **Your notes stay yours.** The boards are in their own folder, and you show one with a line: `![[Spigolature/boards/home]]`.
 
 <img src="https://raw.githubusercontent.com/WaYdotNET/spigolature/main/docs/screenshots/month.png" alt="The board of a month">
@@ -153,7 +153,7 @@ opens = "Work"             # the report that the home links, "" is the one of ev
 folders = ["plans"]
 
 [home]
-boxes = ["reviews", "changes", "cards", "trends", "last_day", "documents", "ai", "team", "year"]
+boxes = ["sessions", "reviews", "changes", "cards", "trends", "last_day", "documents", "team", "ai", "year"]
 
 [notes.daily]
 folder = "Diary"
@@ -165,6 +165,8 @@ daily = "08:30"
 
 - **`[notes.*]`** tells where your periodic notes are: `daily`, `weekly`, `monthly`, `quarterly`, `yearly`. The links of the boards then go to your notes.
 - **`[groups]`** makes a report for each group. `init` finds the folders of your repositories and asks which ones are for work and which ones are personal. Each text is a folder below your `roots`, the owner of a repository on GitHub or GitLab, or both with the repository, such as `my-company/shop`. A card has no repository: `cards` gives all of them to a group, and `cards/SHOP` only the ones of a project. The AI sessions are only in the report of everything.
+- **`sessions`** shows the sessions of the agents that stopped, asked you something or finished a turn in the last day. A finished turn can be finished work: the files of the sessions do not tell the difference. The home changes when a scan runs, so it is not a live view.
+- **`ai`** ranks the tools, the models and the projects by tokens. Most tokens are the ones that the cache gives again, and the title says how many. The work in a folder that is not a repository has its own line.
 - **`properties = true`** writes `merged`, `reviews`, `cards`, `ai_cost` and other properties in those notes, only after the period ends. A Bases table can sort and filter them.
 - **`team`** shows how many cards each person has in progress. It has the names of your colleagues, so it is off by default. It is the work of now, and not a score.
 - **`[review]`**, with `enabled = true`, sends the digest of a quarter or of a year to a model, with a command such as `["claude", "-p"]`. It is off by default.

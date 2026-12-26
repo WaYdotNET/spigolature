@@ -16,8 +16,8 @@ from spigolature.links import NoteName
 DEFAULT_PATH = Path("~/.config/spigolature/config.toml").expanduser()
 REQUIRED = object()
 AGENTS = ("claude", "omp")
-BOXES = ("reviews", "changes", "cards", "trends", "last_day", "documents", "ai", "team", "year")
-ESSENTIAL = ["reviews", "changes", "cards", "trends"]
+BOXES = ("sessions", "reviews", "changes", "cards", "trends", "last_day", "documents", "team", "ai", "year")
+ESSENTIAL = ["sessions", "reviews", "changes", "cards", "trends"]
 DURATION = re.compile(r"([1-9]\d*)(m|h)")
 UNITS = {"m": 60, "h": 3600}
 OFF = "off"

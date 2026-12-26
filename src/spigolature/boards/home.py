@@ -8,12 +8,12 @@ from dataclasses import dataclass
 from itertools import groupby
 
 from spigolature import live, periods
-from spigolature.boards import html, parts, trends
+from spigolature.boards import html, parts, ranking, trends
 from spigolature.boards.parts import Context
 from spigolature.boards.period import OPEN
 from spigolature.days import Document
 from spigolature.links import report as report_page
-from spigolature.live import BROKEN, READY, STALE, Live, OpenCard, OpenRequest
+from spigolature.live import BROKEN, ENDINGS, READY, STALE, Live, OpenCard, OpenRequest, OpenSession
 from spigolature.periods import ONE_DAY, Period
 from spigolature.texts import Texts
 from spigolature.totals import Totals
@@ -96,6 +96,17 @@ def header(home: Home) -> str:
 # ---------------------------------------------------------------- what waits for the user
 
 
+def waiting_sessions(home: Home) -> list[OpenSession]:
+    """Return the sessions that wait for the user, the most urgent first.
+
+    The last session with a title decides for the older ones, also when it works now: the user started the work again.
+    """
+    found = sorted(home.records("sessions") or (), key=lambda item: item.updated)
+    last = {item.name: item for item in found}
+    waiting = [item for item in last.values() if item.waits(home.now)]
+    return sorted(waiting, key=lambda item: (ENDINGS.index(item.ending), item.age(home.now)))
+
+
 def active_reviews(home: Home) -> list[OpenRequest]:
     """Return the reviews that wait for the user, the oldest first. An old request with no news does not wait."""
     waiting = [item for item in home.records("reviews") or () if home.age(item.updated) <= ACTIVE_DAYS]
@@ -114,6 +125,11 @@ def number(tone: str, value: int, name: str, detail: str) -> str:
     """Return one number that asks for an action, or nothing when there is nothing to do."""
     words = f"<span>{html.text(name)}</span><small>{html.text(detail)}</small>"
     return f'<div class="tile {tone}"><b>{value}</b>{words}</div>' if value else ""
+
+
+def session_number(home: Home) -> str:
+    """Return the number of sessions that wait for the user."""
+    return number("blue", len(waiting_sessions(home)), home.say("sessions_wait"), home.say("sessions_wait_why"))
 
 
 def review_number(home: Home) -> str:
@@ -148,6 +164,26 @@ def request_rows(requests: Sequence[OpenRequest], note: Callable[[OpenRequest], 
         html.item(html.link(item.url, html.text(item.title)), f"{names[item.repo]}#{item.number} · {note(item)}")
         for item in requests[: parts.ROWS]
     ]
+
+
+def moment(time: dt.datetime, home: Home) -> str:
+    """Return the hour of a moment, with its day when it is not today. An age is wrong some minutes after the scan."""
+    local = time.astimezone(home.now.tzinfo)
+    key = "moment_today" if local.date() == home.today else "moment_day"
+    return home.say(key, day=f"{local:%d/%m}", time=f"{local:%H:%M}")
+
+
+def session_row(session: OpenSession, home: Home) -> str:
+    """Return a session with its project, its tool, how it ended and when."""
+    tool, how = home.say(f"source_{session.tool}"), home.say(f"ending_{session.ending}")
+    note = f"{session.project} · {tool} · {how} · {moment(session.updated, home)}"
+    return html.item(f"<span>{html.text(session.title or home.say('no_title'))}</span>", note)
+
+
+def session_box(home: Home) -> str:
+    """Return the sessions that wait for the user."""
+    rows = [session_row(session, home) for session in waiting_sessions(home)[: parts.ROWS]]
+    return html.card(html.text(home.say("sessions_wait")), rows, "blue")
 
 
 def review_box(home: Home) -> str:
@@ -238,9 +274,10 @@ def document_box(home: Home) -> str:
     return html.card(html.text(home.say("documents_now", n=len(now))), [line, *rows] if waiting else [])
 
 
-def usage_box(home: Home) -> str:
-    """Return the AI usage of the last days until yesterday."""
-    return parts.usage_card(home.last(AI_DAYS).usage, home.context, home.say("last_days", n=AI_DAYS))
+def ranking_box(home: Home) -> str:
+    """Return the ranking of the AI usage of the last days until yesterday."""
+    window = ranking.Window(home.last(AI_DAYS).usage, home.last(AI_DAYS, 1).usage)
+    return ranking.render(window, home.context, AI_DAYS)
 
 
 def team_box(home: Home) -> str:
@@ -303,17 +340,17 @@ def year_box(home: Home) -> str:
 
 # ---------------------------------------------------------------- page
 
-NUMBERS = {"reviews": review_number, "changes": change_numbers, "cards": card_number}
+NUMBERS = {"sessions": session_number, "reviews": review_number, "changes": change_numbers, "cards": card_number}
 SMALL = {
+    "sessions": session_box,
     "reviews": review_box,
     "changes": change_box,
     "cards": card_box,
     "last_day": last_day_box,
     "documents": document_box,
-    "ai": usage_box,
     "team": team_box,
 }
-WIDE = {"trends": trend_box, "year": year_box}
+WIDE = {"trends": trend_box, "ai": ranking_box, "year": year_box}
 
 
 def body(boxes: Sequence[str], home: Home) -> list[str]:

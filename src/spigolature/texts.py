@@ -10,6 +10,7 @@ from spigolature.periods import Period
 
 FOLDER = Path(__file__).parent / "text"
 DEFAULT = "en"
+SIZES = ((10**9, "billions"), (10**6, "millions"), (10**3, "thousands_of"))
 
 
 class Texts:
@@ -21,6 +22,17 @@ class Texts:
     def say(self, key: str, **values: object) -> str:
         """Return a text with its values."""
         return self.words[key].format(**values)
+
+    def word(self, key: str, default: str) -> str:
+        """Return a text, or another one when no language has it."""
+        return self.words.get(key, default)
+
+    def amount(self, value: int) -> str:
+        """Return a large number in thousands, millions or billions."""
+        size, key = next((item for item in SIZES if value >= item[0]), SIZES[-1])
+        number = value / size
+        text = f"{number:.1f}" if number < 100 else f"{number:.0f}"
+        return self.say(key, n=text.replace(".", self.words["decimal"]))
 
     def count(self, key: str, number: int) -> str:
         """Return a number with its noun, singular or plural."""

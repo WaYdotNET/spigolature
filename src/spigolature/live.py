@@ -17,6 +17,15 @@ STALE_DAYS = 30
 READY, BROKEN, WAITING, DRAFT, STALE = STEPS = ("ready", "broken", "waiting", "draft", "stale")
 # Each reason that stops a merge has a text in the language files.
 CONFLICT, CHANGES, CHECKS = "conflict", "changes", "checks"
+# How a session with an agent ended, the one that needs the user more first. Each one has a text too.
+QUESTION, STOPPED, NO_ANSWER, FINISHED = ENDINGS = ("question", "stopped", "no_answer", "finished")
+# A session that works now has no text, because the home does not show it.
+WORKING = "working"
+SESSION_TIME = dt.timedelta(days=3)
+# The end of a turn can be the end of the work, so it waits less.
+LONGEST = {FINISHED: dt.timedelta(days=1)}
+# An agent can still work on a message that is newer than this.
+SHORTEST = {NO_ANSWER: dt.timedelta(minutes=10)}
 
 
 @dataclass(frozen=True)
@@ -64,7 +73,35 @@ class OpenCard:
     updated: dt.datetime
 
 
-KINDS = {"open": OpenRequest, "reviews": OpenRequest, "cards": OpenCard, "team": OpenCard}
+@dataclass(frozen=True)
+class OpenSession:
+    """The last state of a session with a coding agent. There is no text of the conversation, only its title."""
+
+    tool: str
+    id: str
+    project: str
+    title: str
+    ending: str
+    updated: dt.datetime
+
+    @property
+    def name(self) -> tuple[str, str]:
+        """Return what the user knows of the session. Without a title, two sessions are never the same."""
+        return self.project, self.title or self.id
+
+    def age(self, now: dt.datetime) -> dt.timedelta:
+        """Return the time from the last message. It can come after the start of the scan, and then it is zero."""
+        return max(now - self.updated, dt.timedelta())
+
+    def waits(self, now: dt.datetime) -> bool:
+        """Tell if the session waits for the user."""
+        if self.ending == WORKING:
+            return False
+        shortest, longest = SHORTEST.get(self.ending, dt.timedelta()), LONGEST.get(self.ending, SESSION_TIME)
+        return shortest <= self.age(now) <= longest
+
+
+KINDS = {"open": OpenRequest, "reviews": OpenRequest, "cards": OpenCard, "team": OpenCard, "sessions": OpenSession}
 
 
 @dataclass(frozen=True)

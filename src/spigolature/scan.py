@@ -3,7 +3,7 @@
 import datetime as dt
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass, field, replace
-from functools import partial
+from functools import cache, partial
 from itertools import groupby
 from pathlib import Path
 
@@ -141,7 +141,10 @@ def make_context(config: Config, today: dt.date) -> Context:
     words, folder = texts.load(config.languages), data_folder(config)
     book = Book(store.load_all(folder), today)
     links = Links(config.vault, config.notes, words)
-    return Context(book, words, links, config.accounts, review.load_all(folder, words), config.groups, config.opens)
+    # Many pages ask for the same folders, so each one is on the disk one time.
+    repository_of = cache(partial(git.repository_of, roots=config.git.roots))
+    reviews = review.load_all(folder, words)
+    return Context(book, words, links, config.accounts, reviews, config.groups, config.opens, repository_of)
 
 
 def periods_from(book: Book, since: dt.date) -> list[Period]:
