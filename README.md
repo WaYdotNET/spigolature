@@ -208,6 +208,10 @@ uv run scripts/check_complexity.py src scripts tests
 
 A source is one file in `src/spigolature/sources`, and a language is one file in `src/spigolature/text`. No test uses the network. The rules of the project are in [AGENTS.md](https://github.com/WaYdotNET/spigolature/blob/main/AGENTS.md).
 
+## Contributors
+
+The people and the tools that work on this project are in [CONTRIBUTORS.md](https://github.com/WaYdotNET/spigolature/blob/main/CONTRIBUTORS.md).
+
 ## License
 
 [MIT](https://github.com/WaYdotNET/spigolature/blob/main/LICENSE)

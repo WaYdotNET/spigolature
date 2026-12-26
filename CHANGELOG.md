@@ -4,6 +4,10 @@ All notable changes to this project are in this file. The versions follow [Seman
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-26
+
+Thanks to [Marco Zuccaroli](https://github.com/mzuccaroli) for all the fixes of this version ([#11](https://github.com/WaYdotNET/spigolature/pull/11)).
+
 - The closed lists under a board have their color again in Obsidian 1.16, and keep it in the older versions.
 - The closed lists stay in their box in Live Preview. Their HTML was on more lines, and Obsidian showed it as text.
 - A board does not show its properties, also when Obsidian shows the ones of the other notes.
