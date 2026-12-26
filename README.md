@@ -58,6 +58,15 @@ spigolature backfill --from 2026-01-01
 
 It reads one month at a time. If it stops, start it again: a complete day gets no request.
 
+To upgrade:
+
+```sh
+uv tool upgrade spigolature
+spigolature render
+```
+
+`render` updates the style in the vault and writes every page again. If you changed `.obsidian/snippets/spigolature.css`, your file stays as it is.
+
 ## Sources
 
 The list of `init` also opens later, with `spigolature sources`. A source that is off gets no request.
@@ -181,7 +190,7 @@ Each choice follows the same rules:
 3. Write only what changed. A scan with no news leaves your files as they are.
 4. Ask only what is new.
 5. Show only what helps. An empty box does not appear.
-6. Ship little: no dependency, no JavaScript, no fonts, no images. The style has less than 8 KB.
+6. Ship little: no dependency, no JavaScript, no fonts, no images. The style has less than 12 KB.
 
 ## Commands
 
@@ -191,7 +200,7 @@ Each choice follows the same rules:
 | `run` | read the last 7 days and write the pages that change |
 | `run --live` | the same with the fast sources only, and nothing when the data is new |
 | `backfill --from DATE` | read the past |
-| `render` | write every page again from the saved data |
+| `render` | write every page again from the saved data, and update the style |
 | `sources` | the list of the sources, on and off |
 | `apply`, `status` | the timers and the hooks |
 | `doctor` | check that everything works |

@@ -7,7 +7,7 @@ from functools import partial
 from itertools import groupby
 from pathlib import Path
 
-from spigolature import live, periods, properties, review, state, store, texts
+from spigolature import live, obsidian, periods, properties, review, state, store, texts
 from spigolature.boards import day as day_board
 from spigolature.boards import home as home_board
 from spigolature.boards import period as period_board
@@ -198,7 +198,8 @@ def write_from(config: Config, since: dt.date, now: dt.datetime) -> int:
     context = make_context(config, now.date())
     home = home_board.Home(context, live.load(state.live_path()), now)
     boards = write_boards(config.vault, context, since) + write_report(config.vault, context)
-    return boards + write_home(config.vault, config.boxes, home) + write_properties(config, context, since)
+    pages = boards + write_home(config.vault, config.boxes, home) + obsidian.update_style(config.vault)
+    return pages + write_properties(config, context, since)
 
 
 # ---------------------------------------------------------------- commands

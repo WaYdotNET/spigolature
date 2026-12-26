@@ -73,6 +73,40 @@ def test_the_style_goes_on_and_the_other_snippets_stay(vault):
     assert found == {"theme": "x", "enabledCssSnippets": ["mine", "spigolature"]}
 
 
+def write_style(vault, text):
+    """Write the file of the style, and return its path."""
+    path = obsidian.style_path(vault)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+@pytest.mark.parametrize("command", ["run", "render"])
+def test_a_scan_updates_the_style_of_an_older_version(command, config_file, vault):
+    path = write_style(vault, obsidian.with_mark(".spigo { color: red; }\n"))
+
+    main([command, "--config", str(config_file())])
+
+    assert path.read_text(encoding="utf-8") == obsidian.style()
+
+
+@pytest.mark.parametrize(
+    "text",
+    [obsidian.style() + ".mine {}\n", ".mine {}\n", ""],
+    ids=["a line more", "another style", "empty"],
+)
+def test_a_style_that_the_user_changed_stays(text, vault):
+    path = write_style(vault, text)
+
+    assert obsidian.update_style(vault) is False
+    assert path.read_text(encoding="utf-8") == text
+
+
+def test_a_style_that_the_user_deleted_does_not_come_back(vault):
+    assert obsidian.update_style(vault) is False
+    assert not obsidian.style_path(vault).exists()
+
+
 def test_the_places_of_the_notes_come_from_the_plugins(vault):
     write_json(vault / ".obsidian/daily-notes.json", {"folder": "Diary"})
     weekly = {"enabled": True, "format": "", "folder": "Weeks", "template": "T/Week"}

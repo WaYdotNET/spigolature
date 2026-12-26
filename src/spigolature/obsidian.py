@@ -3,6 +3,7 @@
 import json
 import os
 import sys
+from hashlib import sha256
 from importlib.resources import files
 from pathlib import Path
 
@@ -10,6 +11,12 @@ from spigolature import periods
 from spigolature.files import write_changed
 
 STYLE = "spigolature"
+# The styles of the versions from 0.1.0 to 0.2.1, which have no mark.
+STYLES_WITH_NO_MARK = {
+    "ef15e8f65b586facd5cb3c62ca3dc1f6dd59fae43a7311875863edb133a4df6d",
+    "8878318e1564e9dcd6005f6ee33639126125edc0de0ade642a784bca6a0cb624",
+    "c8c8f24074bd60e78d1540e295859fd4da6285e4bdfc38d64ca27f7672552c9a",
+}
 
 
 def read_json(path: Path) -> dict:
@@ -43,9 +50,21 @@ def style_path(vault: Path) -> Path:
     return vault / ".obsidian/snippets" / f"{STYLE}.css"
 
 
+def with_mark(css: str) -> str:
+    """Return a style after a line with its checksum, which tells later if the user changed the file."""
+    return f"/* An upgrade replaces this file, but not when you change it. {sha256(css.encode()).hexdigest()} */\n{css}"
+
+
 def style() -> str:
     """Return the style of this version."""
-    return files("spigolature").joinpath("style.css").read_text(encoding="utf-8")
+    return with_mark(files("spigolature").joinpath("style.css").read_text(encoding="utf-8"))
+
+
+def is_changed_by_user(content: bytes) -> bool:
+    """Tell if a style is not the one that some version wrote."""
+    text = content.decode("utf-8", errors="replace")
+    _, _, css = text.partition("\n")
+    return text != with_mark(css) and sha256(content).hexdigest() not in STYLES_WITH_NO_MARK
 
 
 def is_style_on(vault: Path) -> bool:
@@ -62,6 +81,14 @@ def install_style(vault: Path) -> bool:
     settings = read_json(path)
     settings["enabledCssSnippets"] = [*settings.get("enabledCssSnippets", []), STYLE]
     return write_changed(path, json.dumps(settings, indent=2, ensure_ascii=False))
+
+
+def update_style(vault: Path) -> bool:
+    """Write the style of this version over an older one, and tell if it did. One that the user changed stays."""
+    path = style_path(vault)
+    if not path.is_file() or is_changed_by_user(path.read_bytes()):
+        return False
+    return write_changed(path, style())
 
 
 # ---------------------------------------------------------------- periodic notes
