@@ -10,7 +10,7 @@ from collections.abc import Iterable, Iterator
 from pathlib import Path
 
 from spigolature.config import Config
-from spigolature.live import FINISHED, NO_ANSWER, QUESTION, SESSION_TIME, STOPPED, OpenSession
+from spigolature.live import FINISHED, NO_ANSWER, QUESTION, SESSION_TIME, STOPPED, WORKING, OpenSession
 from spigolature.sources.agents import project_of
 
 START, END = 200_000, 1_000_000
@@ -22,7 +22,6 @@ CALLS = {"toolCall", "tool_use"}
 STOPS = {"aborted", "error"}
 SYNTHETIC = "<synthetic>"
 INTERRUPTED = "[Request interrupted"
-WORKING = ""
 
 
 # ---------------------------------------------------------------- files
@@ -127,18 +126,17 @@ def last_turn(records: list[dict]) -> dict | None:
 
 
 def read_session(tool: str, path: Path, config: Config) -> OpenSession | None:
-    """Return a session that does not work now, or nothing."""
+    """Return a session, or nothing when it has no message of the user."""
     records = list(read_lines(both_ends(path)))
     last = last_turn(records)
-    how = ending(last["message"]) if last else WORKING
-    if how == WORKING:
+    if last is None:
         return None
     _, project = project_of(last_value(records, "cwd"), config)
     updated = dt.datetime.fromisoformat(last["timestamp"])
-    return OpenSession(tool, path.stem, project, title_of(records), how, updated)
+    return OpenSession(tool, path.stem, project, title_of(records), ending(last["message"]), updated)
 
 
 def open_sessions(tool: str, root: Path, config: Config) -> list[OpenSession]:
-    """Return the last sessions of a tool that do not work now."""
+    """Return the last sessions of a tool."""
     found = (read_session(tool, path, config) for path in last_files(root))
     return [session for session in found if session]

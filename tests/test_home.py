@@ -34,7 +34,7 @@ def open_card(person="Bob", updated=1):
 
 
 def open_session(title="write the page", ending="stopped", hours=5, number=1):
-    """Build a session that does not work now."""
+    """Build a session of an agent."""
     return OpenSession("claude", f"s{number}", "app", title, ending, MOMENT - dt.timedelta(hours=hours))
 
 
@@ -55,6 +55,7 @@ def render(boxes, records=None, *days):
         ("no_answer", 0.1, False),
         ("no_answer", 0.2, True),
         ("finished", -0.1, True),
+        ("working", 5, False),
     ],
 )
 def test_how_long_a_session_waits(ending, hours, waits):
@@ -78,6 +79,12 @@ def test_two_sessions_with_the_same_title_count_one_time_with_the_last_one():
 
     assert page.count("<span>same</span>") == 1
     assert "turno finito · alle 17:00" in page
+
+
+def test_a_stop_does_not_wait_when_a_newer_session_works_on_the_same():
+    found = [open_session("same", "stopped", 2, number=1), open_session("same", "working", 1, number=2)]
+
+    assert "same" not in render(["sessions"], {"sessions": found})
 
 
 def test_a_session_of_another_day_has_its_day():

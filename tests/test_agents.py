@@ -226,10 +226,10 @@ def claude_turn(role, content, **changes):
     [
         (turn("assistant", stopReason="stop"), ["finished"]),
         (turn("assistant", "ask", stopReason="toolUse"), ["question"]),
-        (turn("assistant", "bash", stopReason="toolUse"), []),
+        (turn("assistant", "bash", stopReason="toolUse"), ["working"]),
         (turn("assistant", "bash", stopReason="aborted"), ["stopped"]),
         (turn("assistant", stopReason="error"), ["stopped"]),
-        (turn("toolResult"), []),
+        (turn("toolResult"), ["working"]),
         (turn("user"), ["no_answer"]),
     ],
     ids=["end", "question", "tool", "aborted", "error", "result", "user"],
@@ -243,8 +243,8 @@ def test_how_a_session_of_omp_ended(ending_of, works, last, endings_found):
     [
         (claude_turn("assistant", [{"type": "text", "text": "done"}]), ["finished"]),
         (claude_turn("assistant", [{"type": "tool_use", "name": "AskUserQuestion"}]), ["question"]),
-        (claude_turn("assistant", [{"type": "tool_use", "name": "Bash"}]), []),
-        (claude_turn("user", [{"type": "tool_result"}]), []),
+        (claude_turn("assistant", [{"type": "tool_use", "name": "Bash"}]), ["working"]),
+        (claude_turn("user", [{"type": "tool_result"}]), ["working"]),
         (claude_turn("user", "please go on"), ["no_answer"]),
         (claude_turn("user", [{"type": "text", "text": "[Request interrupted by user]"}]), ["stopped"]),
         (claude_turn("assistant", [], entrypoint="sdk-cli"), []),

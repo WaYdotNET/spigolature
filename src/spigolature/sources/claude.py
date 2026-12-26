@@ -65,7 +65,7 @@ def collect(scope: Scope) -> Answer:
 
 
 def open_sessions(config: Config) -> list[OpenSession]:
-    """Return the last sessions that do not work now."""
+    """Return the last sessions, with how they ended."""
     return endings.open_sessions(NAME, root(), config)
 
 

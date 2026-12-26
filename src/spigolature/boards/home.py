@@ -97,10 +97,14 @@ def header(home: Home) -> str:
 
 
 def waiting_sessions(home: Home) -> list[OpenSession]:
-    """Return the sessions that wait for the user, the most urgent first. The same work in two sessions counts once."""
+    """Return the sessions that wait for the user, the most urgent first.
+
+    The last session with a title decides for the older ones, also when it works now: the user started the work again.
+    """
     found = sorted(home.records("sessions") or (), key=lambda item: item.updated)
-    last = {item.name: item for item in found if item.waits(home.now)}
-    return sorted(last.values(), key=lambda item: (ENDINGS.index(item.ending), item.age(home.now)))
+    last = {item.name: item for item in found}
+    waiting = [item for item in last.values() if item.waits(home.now)]
+    return sorted(waiting, key=lambda item: (ENDINGS.index(item.ending), item.age(home.now)))
 
 
 def active_reviews(home: Home) -> list[OpenRequest]:
