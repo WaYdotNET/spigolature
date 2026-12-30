@@ -329,12 +329,12 @@
   --gap: 28px;
   gap: 12px;
 }
-@container (width < 90em) {
+@container (width < 80em) {
   .spigo .turns .cards {
     grid-template-columns: repeat(auto-fill, minmax(min(100%, max(240px, 34%)), 1fr));
   }
 }
-@container (width >= 90em) {
+@container (width >= 80em) {
   .spigo .turns {
     display: grid;
     grid: auto / auto-flow 1fr;
