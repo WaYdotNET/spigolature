@@ -28,6 +28,7 @@ def make_config(root: Path = Path("/works"), vault: Path = Path("/vault"), **cha
         "git": GitConfig((root,), (ME,), ()),
         "github": False,
         "bots_count_as_review": False,
+        "approval_checks": (),
         "gitlab": False,
         "jira": None,
         "linear": None,

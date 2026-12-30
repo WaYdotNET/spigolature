@@ -14,7 +14,7 @@ from spigolature.sources import Source
 from spigolature.store import as_json, read_record
 
 STALE_DAYS = 30
-READY, BROKEN, WAITING, DRAFT, STALE = STEPS = ("ready", "broken", "waiting", "draft", "stale")
+READY, BROKEN, ASK, WAITING, DRAFT, STALE = STEPS = ("ready", "broken", "ask", "waiting", "draft", "stale")
 # Each reason that stops a merge has a text in the language files.
 CONFLICT, CHANGES, CHECKS = "conflict", "changes", "checks"
 # How a session with an agent ended, the one that needs the user more first. Each one has a text too.
@@ -32,7 +32,8 @@ SHORTEST = {NO_ANSWER: dt.timedelta(minutes=10)}
 class OpenRequest:
     """One open change request. `for_team` is a review that a team must do, and not the user.
 
-    `since` is when the wait of its step started, or None when the source does not tell it.
+    `nobody_asked` is an own request with no reviewer and no review. `since` is when the wait of its step started, or
+    None when the source does not tell it.
     """
 
     repo: str
@@ -48,6 +49,7 @@ class OpenRequest:
     checks_run: bool = False
     for_team: bool = False
     since: dt.datetime | None = None
+    nobody_asked: bool = False
 
     def step(self, now: dt.datetime) -> str:
         """Return what the request needs to go on."""
@@ -57,7 +59,12 @@ class OpenRequest:
             return READY
         if (now - self.updated).days > STALE_DAYS:
             return STALE
-        return BROKEN if self.problem else WAITING
+        return BROKEN if self.problem else self.review_step
+
+    @property
+    def review_step(self) -> str:
+        """Return who must act on a request that nothing stops: the user, when it has no reviewer, or others."""
+        return ASK if self.nobody_asked and not self.approved else WAITING
 
     @property
     def can_merge(self) -> bool:

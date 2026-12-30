@@ -152,6 +152,8 @@ OWN = (
     (1, {"problem": live.CHECKS}),
     (3, {"problem": live.CONFLICT, "since": None}),
     (2, {}),
+    (1, {"nobody_asked": True}),
+    (6, {"nobody_asked": True}),
     (4, {"draft": True}),
     (45, {}),
 )

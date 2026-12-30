@@ -134,6 +134,10 @@ def test_two_sessions_with_no_title_stay_separate():
         ({"updated": 30}, "waiting"),
         ({"problem": "checks"}, "broken"),
         ({}, "waiting"),
+        ({"nobody_asked": True}, "ask"),
+        ({"nobody_asked": True, "approved": True, "checks_run": True}, "waiting"),
+        ({"nobody_asked": True, "problem": "checks"}, "broken"),
+        ({"nobody_asked": True, "updated": 31}, "stale"),
     ],
 )
 def test_what_a_request_needs_to_go_on(changes, step):
@@ -159,7 +163,7 @@ def test_the_requests_to_merge_and_to_repair():
 
     page = render(["changes"], {"open": found})
 
-    assert row("title 1", "shop#1", "100%", "2 g") in page
+    assert row("title 1", "shop#1", "7%", "2 g") in page
     assert row("title 2", "shop#2 · check rossi", "0%", "oggi") in page
     assert page.index("Tocca a te") < page.index("title 1") < page.index("title 2")
     assert "Tocca ad altri" not in page
@@ -171,7 +175,27 @@ def test_a_request_that_waits_for_a_review_is_the_turn_of_others():
     page = render(["changes"], {"open": found})
 
     assert page.index("title 1") < page.index("Tocca ad altri") < page.index("title 2") < page.index("title 3")
-    assert row("title 2", "shop#2", "50%", "4 g") in page
+    assert row("title 2", "shop#2", "13%", "4 g") in page
+
+
+def test_a_request_that_nobody_was_asked_to_review_is_the_turn_of_the_user():
+    found = [open_request(1, waits=2, nobody_asked=True), open_request(2, waits=3), open_request(3, problem="checks")]
+
+    page = render(["changes"], {"open": found})
+
+    assert (
+        page.index("Review da chiedere") < page.index("title 1") < page.index("Tocca ad altri") < page.index("title 2")
+    )
+    assert "<b>1</b><span>PR da sistemare</span>" in page
+
+
+def test_a_very_long_wait_has_a_full_bar_and_does_not_change_the_others():
+    found = [open_request(1, approved=True, waits=800), open_request(2, approved=True, waits=15)]
+
+    page = render(["changes"], {"open": found})
+
+    assert row("title 1", "shop#1", "100%", "800 g") in page
+    assert row("title 2", "shop#2", "50%", "15 g") in page
 
 
 def test_a_wait_with_no_start_is_last_and_has_no_time_and_no_bar():

@@ -131,6 +131,7 @@ exclude = ["*/test/*"]
 [github]
 enabled = true
 bots_count_as_review = false
+approval_checks = []       # checks that stay red until a person approves, such as ["needs-approval"]
 
 [jira]
 enabled = true
@@ -165,7 +166,8 @@ daily = "08:30"
 
 - **`[notes.*]`** tells where your periodic notes are: `daily`, `weekly`, `monthly`, `quarterly`, `yearly`. The links of the boards then go to your notes.
 - **`[groups]`** makes a report for each group. `init` finds the folders of your repositories and asks which ones are for work and which ones are personal. Each text is a folder below your `roots`, the owner of a repository on GitHub or GitLab, or both with the repository, such as `my-company/shop`. A card has no repository: `cards` gives all of them to a group, and `cards/SHOP` only the ones of a project. The AI sessions are only in the report of everything.
-- **`sessions`**, **`reviews`** and **`changes`** are one box, in the place of the first one. A bar tells how long a pull request waits: from the review request, the approval, the changes requested or the first red check. A session has its hour, and no bar. When the source does not tell when a wait started, there is no bar.
+- **`sessions`**, **`reviews`** and **`changes`** are one box, in the place of the first one. A bar tells how long a pull request waits: from the review request, the approval, the changes requested or the first red check. A session has its hour, and no bar. When the source does not tell when a wait started, there is no bar. A bar is full at 30 days.
+- **`approval_checks`** has the checks that are red only because an approval is missing. A pull request with no other red check is not something to repair: it waits for a review. If nobody was asked for one, it is in "Ask for a review".
 - **`sessions`** shows the sessions of the agents that stopped, asked you something or finished a turn in the last day. A finished turn can be finished work: the files of the sessions do not tell the difference. The home changes when a scan runs, so it is not a live view.
 - **`ai`** ranks the tools, the models and the projects by tokens. Most tokens are the ones that the cache gives again, and the title says how many. The work in a folder that is not a repository has its own line.
 - **`properties = true`** writes `merged`, `reviews`, `cards`, `ai_cost` and other properties in those notes, only after the period ends. A Bases table can sort and filter them.

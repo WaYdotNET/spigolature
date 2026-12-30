@@ -4,6 +4,9 @@ All notable changes to this project are in this file. The versions follow [Seman
 
 ## [Unreleased]
 
+- The home has a new column, "Ask for a review": your open PRs that wait for a review that nobody was asked to do. Before, they were in the turn of others.
+- `approval_checks` in `[github]` has the names of the checks that stay red until a person approves. A PR that has only these red checks waits for a review, and it is not something to repair.
+- A bar of the waits is full at 30 days. Before, one very old PR made all the other bars too short to see.
 - The pages are lighter. The squares of the year map have a hint and no link, so the home is much smaller. To open a past day, use the calendar of Obsidian.
 - The board of a month has no lists of PRs and documents. They are in its weeks, which the board links.
 - The style in the vault has no comments. The package keeps them.

@@ -15,7 +15,7 @@ from spigolature.boards.parts import Context
 from spigolature.boards.period import OPEN
 from spigolature.days import Document
 from spigolature.links import report as report_page
-from spigolature.live import BROKEN, ENDINGS, READY, STALE, WAITING, Live, OpenCard, OpenRequest, OpenSession
+from spigolature.live import ASK, BROKEN, ENDINGS, READY, STALE, WAITING, Live, OpenCard, OpenRequest, OpenSession
 from spigolature.periods import ONE_DAY, Period
 from spigolature.texts import Texts
 from spigolature.totals import Totals
@@ -25,6 +25,8 @@ WEEKS = 8
 AI_DAYS = 30
 PEOPLE = 8
 IN_PROGRESS = "in-progress"
+# The days of a full bar. One wait of two years must not make all the other bars invisible.
+FULL_BAR = 30
 
 
 @dataclass(frozen=True)
@@ -226,7 +228,7 @@ def request_waits(requests: Sequence[OpenRequest], reason: Callable[[OpenRequest
 
 def session_queues(home: Home) -> list[Queue]:
     """Return the sessions that wait for the user."""
-    return [Queue("sessions_wait", "blue", [session_wait(session, home) for session in waiting_sessions(home)])]
+    return [Queue("sessions_column", "blue", [session_wait(session, home) for session in waiting_sessions(home)])]
 
 
 def review_queues(home: Home) -> list[Queue]:
@@ -235,11 +237,16 @@ def review_queues(home: Home) -> list[Queue]:
 
 
 def change_queues(home: Home) -> list[Queue]:
-    """Return the requests to merge and the ones to repair."""
+    """Return the requests that need a reviewer, the ones to merge and the ones to repair."""
     groups = by_step(home)
+    ask = request_waits(groups[ASK], lambda _item: "", home)
     ready = request_waits(groups[READY], lambda _item: "", home)
     broken = request_waits(groups[BROKEN], lambda item: home.say(f"problem_{item.problem}"), home)
-    return [Queue("step_ready", "green", ready), Queue("step_broken", "yellow", broken)]
+    return [
+        Queue("step_ask", "orange", ask),
+        Queue("step_ready", "green", ready),
+        Queue("step_broken", "yellow", broken),
+    ]
 
 
 def others_queues(home: Home) -> list[Queue]:
@@ -258,14 +265,14 @@ def queues(kinds: dict[str, Callable[[Home], list[Queue]]], boxes: Sequence[str]
     return [queue for name, find in kinds.items() if name in boxes for queue in find(home) if queue.waits]
 
 
-def wait_row(wait: Wait, longest: int, home: Home) -> str:
+def wait_row(wait: Wait, home: Home) -> str:
     """Return a row, with its time and its bar when the start of the wait is known."""
     if wait.days is None:
         return html.wait(wait.content, wait.note)
-    return html.wait(wait.content, wait.note, home.days(wait.days), wait.days / longest)
+    return html.wait(wait.content, wait.note, home.days(wait.days), min(wait.days / FULL_BAR, 1))
 
 
-def turn(name: str, found: Sequence[Queue], longest: int, home: Home) -> str:
+def turn(name: str, found: Sequence[Queue], home: Home) -> str:
     """Return who must act, with a column for each reason, or nothing when nothing waits.
 
     In a wide page, the two turns are parts of one grid, so all the columns have the same width.
@@ -274,7 +281,7 @@ def turn(name: str, found: Sequence[Queue], longest: int, home: Home) -> str:
         return ""
     columns = []
     for queue in found:
-        rows = "".join(wait_row(wait, longest, home) for wait in queue.shown)
+        rows = "".join(wait_row(wait, home) for wait in queue.shown)
         hidden = len(queue.waits) - len(queue.shown)
         more = html.paragraph(home.say("waits_more", n=hidden) if hidden else "")
         columns.append(f'<div class="{queue.tone}"><h4>{html.text(home.say(queue.name))}</h4>{rows}{more}</div>')
@@ -282,16 +289,10 @@ def turn(name: str, found: Sequence[Queue], longest: int, home: Home) -> str:
     return f'<div style="grid-column:span {len(found)}">{content}</div>'
 
 
-def longest_wait(found: Iterable[Queue]) -> int:
-    """Return the days of the longest wait on the page. With no wait of a day it is one, because it divides."""
-    return max((wait.days or 0 for queue in found for wait in queue.shown), default=0) or 1
-
-
 def wait_box(boxes: Sequence[str], home: Home) -> str:
     """Return who must act, and from when. The bars of the two turns have the same scale."""
     yours, others = (queues(kinds, boxes, home) for kinds in (YOURS, OTHERS))
-    longest = longest_wait(yours + others)
-    content = turn("waits_yours", yours, longest, home) + turn("waits_others", others, longest, home)
+    content = turn("waits_yours", yours, home) + turn("waits_others", others, home)
     title = f"<h2>{html.text(home.say('waits_title'))}</h2>"
     return html.block(f'{title}<section class="card turns">{content}</section>' if content else "")
 
