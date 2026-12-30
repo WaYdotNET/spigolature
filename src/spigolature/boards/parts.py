@@ -183,15 +183,15 @@ def shares(usage: Sequence[Usage], name_of: Callable[[Usage], str]) -> list[tupl
     return [(name, share) for name, share in costs.most_common() if share >= SMALL_SHARE]
 
 
-def share_bar(title: str, parts: list[tuple[str, float]], percent: bool = True) -> str:
-    """Return one bar with a color for each part, and its legend. `percent` shows the share of each part."""
+def share_bar(title: str, parts: list[tuple[str, float]]) -> str:
+    """Return one bar with a color for each part, and its legend with the shares."""
     colors = [f"c{number % 6 + 1}" for number in range(len(parts))]
     bar = "".join(
         f'<i class="{color}" style="flex-grow:{share:.3f}"></i>'
         for color, (_, share) in zip(colors, parts, strict=True)
     )
     legend = "".join(
-        f'<span><i class="{color}"></i>{html.text(f"{name} {share:.0%}" if percent else name)}</span>'
+        f'<span><i class="{color}"></i>{html.text(f"{name} {share:.0%}")}</span>'
         for color, (name, share) in zip(colors, parts, strict=True)
     )
     return f'{html.paragraph(title)}<div class="bar">{bar}</div><div class="legend">{legend}</div>'

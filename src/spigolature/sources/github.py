@@ -135,16 +135,31 @@ def collect(scope: Scope) -> Answer:
 
 OPEN_FIELDS = "number title url isDraft createdAt updatedAt author { login } repository { nameWithOwner }"
 STATE_FIELDS = (
-    " mergeable latestOpinionatedReviews(first: 10) { nodes { state author { __typename } } }"
-    " commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }"
+    " mergeable latestOpinionatedReviews(first: 10) { nodes { state submittedAt author { __typename } } }"
+    " timelineItems(last: 20, itemTypes: [READY_FOR_REVIEW_EVENT, REVIEW_REQUESTED_EVENT]) { nodes {"
+    " ... on ReadyForReviewEvent { createdAt } ... on ReviewRequestedEvent { createdAt } } }"
+    " commits(last: 1) { nodes { commit { statusCheckRollup { state contexts(first: 100) {"
+    " pageInfo { hasNextPage } nodes {"
+    " ... on CheckRun { conclusion completedAt } ... on StatusContext { state createdAt } } } } } } }"
+)
+ASKED_FIELDS = (
+    " timelineItems(last: 20, itemTypes: [REVIEW_REQUESTED_EVENT]) { nodes {"
+    " ... on ReviewRequestedEvent { createdAt requestedReviewer { ... on User { isViewer } } } } }"
 )
 RED = ("FAILURE", "ERROR")
+# A check of GitHub Actions has more ways to be red than the state of all the checks.
+RED_CHECKS = (*RED, "TIMED_OUT", "CANCELLED", "ACTION_REQUIRED", "STARTUP_FAILURE")
 RUNNING = ("PENDING", "EXPECTED")
+
+
+def rollup(node: dict) -> dict:
+    """Return the checks of the last commit, or nothing for a request with no checks."""
+    return node["commits"]["nodes"][0]["commit"]["statusCheckRollup"] or {}
 
 
 def checks(node: dict) -> str:
     """Return the state of the checks, or an empty text for a request with no checks."""
-    return (node["commits"]["nodes"][0]["commit"]["statusCheckRollup"] or {}).get("state", "")
+    return rollup(node).get("state", "")
 
 
 def problem(node: dict) -> str:
@@ -156,16 +171,60 @@ def problem(node: dict) -> str:
     return live.CHECKS if checks(node) in RED else ""
 
 
-def is_approved(node: dict, bots_count: bool) -> bool:
-    """Tell if somebody approved a request. GitHub gives no decision for a repository with no required review."""
-    approvals = [
-        review["author"] or {} for review in node["latestOpinionatedReviews"]["nodes"] if review["state"] == "APPROVED"
+def approvals(node: dict, bots_count: bool) -> list[str]:
+    """Return the times of the approvals. GitHub gives no decision for a repository with no required review."""
+    return [
+        review["submittedAt"]
+        for review in node["latestOpinionatedReviews"]["nodes"]
+        if review["state"] == "APPROVED" and (bots_count or (review["author"] or {}).get("__typename") == "User")
     ]
-    return any(bots_count or author.get("__typename") == "User" for author in approvals)
 
 
-def open_request(node: dict, **state: object) -> live.OpenRequest:
-    """Return an open request from an answer of GitHub."""
+# The times of GitHub are all in UTC and in the same format, so their text has their order.
+def refused_at(node: dict) -> str:
+    """Return the time of the last review that asks for changes."""
+    reviews = node["latestOpinionatedReviews"]["nodes"]
+    return max(review["submittedAt"] for review in reviews if review["state"] == "CHANGES_REQUESTED")
+
+
+def red_at(node: dict) -> str:
+    """Return the time of the first red check, or an empty text when no check has it, or when some are not here."""
+    contexts = rollup(node)["contexts"]
+    if contexts["pageInfo"]["hasNextPage"]:
+        return ""
+    red = (check for check in contexts["nodes"] if (check.get("conclusion") or check.get("state")) in RED_CHECKS)
+    return min(filter(None, (check.get("completedAt") or check.get("createdAt") for check in red)), default="")
+
+
+def asked_at(node: dict) -> str:
+    """Return the last time that somebody asked for a review or ended the draft, or else the opening."""
+    return max((event["createdAt"] for event in node["timelineItems"]["nodes"]), default=node["createdAt"])
+
+
+# GitHub does not tell when a conflict started.
+PROBLEM_STARTS = {live.CONFLICT: lambda _node: "", live.CHANGES: refused_at, live.CHECKS: red_at}
+
+
+def wait_start(node: dict, bots_count: bool) -> str:
+    """Return when an own request started to wait for its next step, or an empty text when GitHub does not tell it."""
+    if reason := problem(node):
+        return PROBLEM_STARTS[reason](node)
+    approved = approvals(node, bots_count)
+    if not approved:
+        return asked_at(node)
+    return "" if checks(node) in RUNNING else max(approved)
+
+
+def user_asked_at(node: dict) -> str:
+    """Return the last time that somebody asked the user for a review. The reviewer of a request can be a team."""
+    events = node["timelineItems"]["nodes"]
+    return max(
+        (event["createdAt"] for event in events if (event["requestedReviewer"] or {}).get("isViewer")), default=""
+    )
+
+
+def open_request(node: dict, since: str, **state: object) -> live.OpenRequest:
+    """Return an open request from an answer of GitHub, with the start of its wait."""
     return live.OpenRequest(
         repo=node["repository"]["nameWithOwner"],
         number=node["number"],
@@ -175,6 +234,7 @@ def open_request(node: dict, **state: object) -> live.OpenRequest:
         opened=dt.datetime.fromisoformat(node["createdAt"]),
         updated=dt.datetime.fromisoformat(node["updatedAt"]),
         draft=node["isDraft"],
+        since=dt.datetime.fromisoformat(since) if since else None,
         **state,
     )
 
@@ -187,10 +247,12 @@ def find_open(search: str, fields: str = OPEN_FIELDS) -> list[dict]:
 
 def own_open(config: Config) -> list[live.OpenRequest]:
     """Return the open requests of the user, with what stops them."""
+    bots_count = config.bots_count_as_review
     return [
         open_request(
             node,
-            approved=is_approved(node, config.bots_count_as_review),
+            wait_start(node, bots_count),
+            approved=bool(approvals(node, bots_count)),
             problem=problem(node),
             checks_run=checks(node) in RUNNING,
         )
@@ -200,9 +262,10 @@ def own_open(config: Config) -> list[live.OpenRequest]:
 
 def to_review(_config: Config) -> list[live.OpenRequest]:
     """Return the requests that wait for a review of the user, or of a team of the user."""
-    direct = {node["url"] for node in find_open("draft:false user-review-requested:@me")}
+    found = find_open("draft:false user-review-requested:@me", OPEN_FIELDS + ASKED_FIELDS)
+    direct = {node["url"]: user_asked_at(node) for node in found}
     every = find_open("draft:false review-requested:@me")
-    return [open_request(node, for_team=node["url"] not in direct) for node in every]
+    return [open_request(node, direct.get(node["url"], ""), for_team=node["url"] not in direct) for node in every]
 
 
 SOURCE = Source("github", lambda config: config.github, collect, live={"open": own_open, "reviews": to_review})

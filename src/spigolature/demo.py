@@ -128,11 +128,12 @@ class Maker:
 
 
 def open_request(maker: Maker, days: int, **state: object) -> live.OpenRequest:
-    """Return an open request that changed some days ago."""
-    found = maker.request(maker.today - ONE_DAY * days, "opened")
-    updated = maker.moment(maker.today - ONE_DAY * days)
-    values = {"repo": found.repo, "number": found.number, "title": found.title, "url": found.url}
-    return live.OpenRequest(**values, opened=found.opened, updated=updated, author=maker.chance.choice(PEOPLE), **state)
+    """Return an open request that changed some days ago, and that waits from then."""
+    date = maker.today - ONE_DAY * days
+    found, changed = maker.request(date, "opened"), maker.moment(date)
+    names = {name: getattr(found, name) for name in ("repo", "number", "title", "url", "opened")}
+    author = maker.chance.choice(PEOPLE)
+    return live.OpenRequest(**{**names, "author": author, "updated": changed, "since": changed, **state})
 
 
 # Each request of the user, with the days from its last change.
@@ -140,7 +141,7 @@ OWN = (
     (1, {"approved": True}),
     (2, {"approved": True}),
     (1, {"problem": live.CHECKS}),
-    (3, {"problem": live.CONFLICT}),
+    (3, {"problem": live.CONFLICT, "since": None}),
     (2, {}),
     (4, {"draft": True}),
     (45, {}),

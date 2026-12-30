@@ -13,14 +13,14 @@ Your day is already written: in the commits, in the pull requests, in the cards,
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/WaYdotNET/spigolature/main/docs/screenshots/home-dark.png">
-  <img src="https://raw.githubusercontent.com/WaYdotNET/spigolature/main/docs/screenshots/home.png" alt="The home: reviews to do, pull requests to merge and to repair, trends, AI usage and a map of the year">
+  <img src="https://raw.githubusercontent.com/WaYdotNET/spigolature/main/docs/screenshots/home.png" alt="The home: where the work waits, on your turn and on the turn of others, trends, AI usage and a map of the year">
 </picture>
 
 *The data in the pictures is false. `spigolature demo` makes the same vault for you.*
 
 ## What you get
 
-- **A home** that starts with what waits for you: sessions of the agents, reviews to do, pull requests to merge or to repair, cards in progress.
+- **A home** that shows where the work waits: what is your turn, what is the turn of others, and from when. It has the sessions of the agents, the reviews to do, and the pull requests to merge or to repair.
 - **A board for each day**, ready for the stand-up, and one for each week, month, quarter and year.
 - **Trends with a meaning.** Each number has its usual value next to it, and a color only when the change is good or bad.
 - **A report on one screen**: the last three years side by side, how the numbers move, what works and what to watch. There is one for your work, one for your personal projects and one for everything.
@@ -165,6 +165,7 @@ daily = "08:30"
 
 - **`[notes.*]`** tells where your periodic notes are: `daily`, `weekly`, `monthly`, `quarterly`, `yearly`. The links of the boards then go to your notes.
 - **`[groups]`** makes a report for each group. `init` finds the folders of your repositories and asks which ones are for work and which ones are personal. Each text is a folder below your `roots`, the owner of a repository on GitHub or GitLab, or both with the repository, such as `my-company/shop`. A card has no repository: `cards` gives all of them to a group, and `cards/SHOP` only the ones of a project. The AI sessions are only in the report of everything.
+- **`sessions`**, **`reviews`** and **`changes`** are one box, in the place of the first one. A bar tells how long a pull request waits: from the review request, the approval, the changes requested or the first red check. A session has its hour, and no bar. When the source does not tell when a wait started, there is no bar.
 - **`sessions`** shows the sessions of the agents that stopped, asked you something or finished a turn in the last day. A finished turn can be finished work: the files of the sessions do not tell the difference. The home changes when a scan runs, so it is not a live view.
 - **`ai`** ranks the tools, the models and the projects by tokens. Most tokens are the ones that the cache gives again, and the title says how many. The work in a folder that is not a repository has its own line.
 - **`properties = true`** writes `merged`, `reviews`, `cards`, `ai_cost` and other properties in those notes, only after the period ends. A Bases table can sort and filter them.

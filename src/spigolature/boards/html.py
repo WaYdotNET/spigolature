@@ -35,6 +35,12 @@ def item(content: str, note: str) -> str:
     return f'<div class="item">{content}<small>{text(note)}</small></div>'
 
 
+def wait(content: str, note: str, time: str = "", share: float = 0) -> str:
+    """Return a row with a small note, and with a time and its bar when the time is known."""
+    bar = f'<b>{text(time)}</b><i style="width:{share:.0%}"></i>' if time else ""
+    return f'<div class="wait">{content}<small>{text(note)}</small>{bar}</div>'
+
+
 def meter(content: str, value: int, top: int) -> str:
     """Return a row with some HTML, a bar and a number."""
     return f'<div class="row">{content}<i style="width:{value / top:.0%}"></i><b>{value}</b></div>'
@@ -56,10 +62,15 @@ def titled(title: str, note: str) -> str:
     return f"{text(title)} <small>{text(note)}</small>"
 
 
+def grid(items: Iterable[str]) -> str:
+    """Return some HTML side by side, or nothing when all of it is empty."""
+    content = "".join(items)
+    return f'<div class="cards">{content}</div>' if content else ""
+
+
 def cards(boxes: Iterable[str]) -> str:
-    """Return the boxes side by side, or nothing when all of them are empty."""
-    content = "".join(boxes)
-    return block(f'<div class="cards">{content}</div>' if content else "")
+    """Return a part of a board with some boxes side by side."""
+    return block(grid(boxes))
 
 
 def group(name: str, items: Iterable[str]) -> list[str]:
