@@ -446,7 +446,7 @@
   grid-auto-columns: 11px;
   gap: 3px;
 }
-.spigo .year :is(a, i) {
+.spigo .year i {
   border-radius: 3px;
   background: color-mix(in srgb, var(--interactive-accent) var(--strength, 0%), var(--line));
 }

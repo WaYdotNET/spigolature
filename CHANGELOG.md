@@ -4,6 +4,10 @@ All notable changes to this project are in this file. The versions follow [Seman
 
 ## [Unreleased]
 
+- The pages are lighter. The squares of the year map have a hint and no link, so the home is much smaller. To open a past day, use the calendar of Obsidian.
+- The board of a month has no lists of PRs and documents. They are in its weeks, which the board links.
+- The style in the vault has no comments. The package keeps them.
+
 ## [0.5.0] - 2026-12-30
 
 - The time to merge has two parts on the home: the wait for the first review of another person, and the time from that review to the merge. They count only the merged PRs of GitHub with a review, and they say how many these are. With no review at all, the home keeps the time from open to merge. The report and the boards of the periods do not change.

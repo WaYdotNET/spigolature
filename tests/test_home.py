@@ -266,11 +266,11 @@ def test_the_documents_in_progress():
     assert "old" not in page
 
 
-def test_the_map_has_a_link_for_each_day_with_data():
+def test_the_map_has_a_hint_and_no_link_for_each_day_with_data():
     page = render(["year"], None, Day(YESTERDAY, commits=(make_commit(date=YESTERDAY),)))
 
     assert "1 giorni di lavoro nel 2026" in page
-    assert page.count('class="internal-link l1"') == 1
+    assert page.count('<i class="l1" title="09/03: 1 tra commit e PR"></i>') == 1
     assert page.count("<i></i>") == 364
 
 

@@ -10,8 +10,6 @@ from spigolature.totals import Totals
 
 HISTORY = 8
 REPOS = 8
-# A quarter and a year have hundreds of requests. Their lists are in the boards of the months.
-WITH_LISTS = (periods.WEEKLY, periods.MONTHLY)
 OPEN = ("draft", "approved", "in-progress", "on-hold")
 
 
@@ -57,12 +55,11 @@ def document_card(documents: tuple[Document, ...], texts: Texts) -> str:
 
 
 def lists(period: Period, totals: Totals, texts: Texts) -> list[str]:
-    """Return the closed lists. A month can have hundreds of cards, so their list is in the boards of its weeks."""
-    if period.kind not in WITH_LISTS:
+    """Return the closed lists of a week. A longer period has hundreds of records, and they are in its weeks."""
+    if period.kind != periods.WEEKLY:
         return []
-    cards = parts.card_list(totals.cards, texts) if period.kind == periods.WEEKLY else ""
     requests = parts.request_list(texts.say("requests_title"), totals.requests)
-    return [requests, cards, parts.document_list(totals.documents, texts)]
+    return [requests, parts.card_list(totals.cards, texts), parts.document_list(totals.documents, texts)]
 
 
 def render(period: Period, context: Context) -> str:

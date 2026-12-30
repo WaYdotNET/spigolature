@@ -3,7 +3,7 @@ from importlib.resources import files
 import pytest
 from factories import DATE, make_commit, make_context, make_request, make_session, make_usage
 
-from spigolature import periods
+from spigolature import obsidian, periods
 from spigolature.boards import day as board
 from spigolature.days import Card, Day, Document
 
@@ -145,7 +145,7 @@ def test_the_board_of_a_normal_day_has_at_most_16_kb():
 
 
 def test_the_style_has_at_most_12_kb():
-    assert len(files("spigolature").joinpath("style.css").read_bytes()) <= 12 * 1024
+    assert len(obsidian.style().encode()) <= 12 * 1024
 
 
 def test_the_closed_lists_take_a_callout_color_of_obsidian():

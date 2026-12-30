@@ -2,6 +2,7 @@
 
 import contextlib
 import json
+from importlib.resources import files
 from pathlib import Path
 
 import pytest
@@ -79,6 +80,16 @@ def write_style(vault, text):
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8")
     return path
+
+
+def test_the_style_in_the_vault_has_one_comment_and_all_the_rules():
+    source = files("spigolature").joinpath("style.css").read_text(encoding="utf-8")
+
+    installed = obsidian.style()
+
+    assert installed.count("/*") == 1
+    assert installed.count("{") == source.count("{")
+    assert installed.count("}") == source.count("}")
 
 
 @pytest.mark.parametrize("command", ["run", "render"])

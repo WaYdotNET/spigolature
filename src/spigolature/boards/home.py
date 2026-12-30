@@ -388,11 +388,10 @@ def day_works(home: Home, year: int) -> dict[dt.date, int]:
 
 
 def day_square(day: dt.date, work: int, limits: list[float], home: Home) -> str:
-    """Return one day. A day with data is a link to it."""
+    """Return one day. A day with data has a color and a hint. A link for each day makes the page two times larger."""
     if day not in home.context.book.days:
         return "<i></i>"
-    target = home.context.links.target(periods.of_day(periods.DAILY, day))
-    return html.note_link(target, "", f"l{level(work, limits)}", home.say("day_work", day=f"{day:%d/%m}", n=work))
+    return f'<i class="l{level(work, limits)}" title="{home.say("day_work", day=f"{day:%d/%m}", n=work)}"></i>'
 
 
 def month_block(first: dt.date, squares: dict[dt.date, str], name: str) -> str:
