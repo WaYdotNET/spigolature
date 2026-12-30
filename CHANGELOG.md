@@ -4,6 +4,8 @@ All notable changes to this project are in this file. The versions follow [Seman
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-30
+
 - The home shows where the work waits: what is your turn, what is the turn of others, and from when. One box takes the place of the bar of the open PRs and of the lists of sessions, reviews, PRs to merge and PRs to repair. The config does not change.
 - The time of a wait starts from what happened: the review request, the approval, the changes requested or the first red check. A PR that is old but approved today waits from today. GitHub does not tell when a conflict started, so a conflict has no time. The PRs of GitLab have no time yet.
 - A scan of GitHub reads more data for each open PR, so it can take about two times longer.
