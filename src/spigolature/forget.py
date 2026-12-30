@@ -31,7 +31,10 @@ RECORDS: dict[str, dict[str, Callable]] = {
 def without_source(day: Day, name: str) -> Day:
     """Return a day without the records of a source."""
     kept = {kind: tuple(item for item in getattr(day, kind) if not ours(item)) for kind, ours in RECORDS[name].items()}
-    states = {state: tuple(source for source in getattr(day, state) if source != name) for state in ("done", "failed")}
+    states = {
+        state: tuple(mark for mark in getattr(day, state) if mark.partition(":")[0] != name)
+        for state in ("done", "failed")
+    }
     return replace(day, **kept, **states)
 
 

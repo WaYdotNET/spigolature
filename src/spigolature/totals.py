@@ -17,6 +17,12 @@ type CardsOf = Callable[[Day], Iterable[Card]]
 REGULAR_DAYS, REGULAR_TIME = 5, dt.timedelta(days=30)
 
 
+def median_hours(times: Iterable[tuple[dt.datetime, dt.datetime]]) -> float | None:
+    """Return the median time between two moments, or None when there are none."""
+    hours = [(end - start).total_seconds() / 3600 for start, end in times]
+    return statistics.median(hours) if hours else None
+
+
 @dataclass(frozen=True)
 class Totals:
     """The work of a period. A request or a card that is in more than one day counts one time."""
@@ -61,6 +67,21 @@ class Totals:
         """Return the time that one merge in four goes over, or None with less than two merges."""
         times = self.merge_times
         return statistics.quantiles(times, n=4, method="inclusive")[-1] if len(times) > 1 else None
+
+    @property
+    def reviewed_merges(self) -> list[Request]:
+        """Return the merged requests that waited for a review."""
+        return [request for request in self.did("merged") if request.merged and request.first_review]
+
+    @property
+    def review_wait_hours(self) -> float | None:
+        """Return the median time that a merged request waited for its first review."""
+        return median_hours((request.ready, request.first_review) for request in self.reviewed_merges)
+
+    @property
+    def after_review_hours(self) -> float | None:
+        """Return the median time from the first review to the merge."""
+        return median_hours((request.first_review, request.merged) for request in self.reviewed_merges)
 
     @property
     def cost_of_merge(self) -> float | None:

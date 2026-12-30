@@ -123,12 +123,16 @@
   text-decoration: none;
 }
 
+/* As many columns as the page has room for. */
+.spigo :is(.tiles, .cards, .verdicts) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--col, 210px)), 1fr));
+  gap: 12px var(--gap, 12px);
+}
+
 /* Numbers. A trend has its history on the right. */
 .spigo .tiles {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr));
-  gap: 12px;
-  margin-bottom: 12px;
+  --col: 165px;
 }
 .spigo .tile {
   display: grid;
@@ -172,22 +176,23 @@
   background: var(--tone);
 }
 
-/* Six numbers are two lines of three, and not a line of four and one of two. */
+/* Six numbers are two lines of three, and not a line of four and one of two. Seven are four and three. */
 @container (min-width: 519px) and (max-width: 1049px) {
   .spigo .tiles:has(> .tile:nth-child(6):last-child) {
     grid-template-columns: repeat(3, 1fr);
   }
 }
-
-.spigo .cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
-  gap: 12px var(--gap, 12px);
+@container (min-width: 54em) and (max-width: 108em) {
+  .spigo .tiles:has(> .tile:nth-child(7)) {
+    grid-template-columns: repeat(4, 1fr);
+  }
 }
-.spigo > :is(.card, .cards) {
+
+.spigo > :is(.card, .cards, .tiles) {
   margin-bottom: 12px;
 }
 .spigo .card {
+  --col: initial;
   min-width: 0;
   padding: 12px 18px;
   border: 1px solid var(--line);
@@ -203,7 +208,7 @@
 
 /* Boxes with bars: more room for the names, and as tall as their content. */
 .spigo .cards:has(.row) {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  --col: 260px;
   align-items: start;
 }
 /* The last box of three takes the second line. */
@@ -264,8 +269,6 @@
   border-bottom: 1px solid var(--line);
 }
 .spigo .verdicts {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
   gap: 10px;
 }
 .spigo .card.verdict {
@@ -274,7 +277,7 @@
 
 /* A number in the years: a column for each year, and four small ones for its quarters. */
 .spigo .cards:has(.growth) {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+  --col: 250px;
 }
 .spigo .growth {
   display: flex;

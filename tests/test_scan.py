@@ -56,7 +56,7 @@ def test_the_data_file_of_a_day(run, works, vault):
     run()
 
     assert json.loads((vault / "Spigolature/data/2026/2026-03-04.json").read_text()) == {
-        "version": 1,
+        "version": 2,
         "date": "2026-03-04",
         "done": ["git"],
         "failed": [],
@@ -127,8 +127,8 @@ def test_a_repository_that_moves_does_not_double_its_commits(run, works, vault):
     [
         ("{", "data_not_valid"),
         ("[]", "data_not_valid"),
-        ('{"version": 1}', "data_not_valid"),
-        ('{"version": 2, "items": []}', "data_too_new"),
+        ('{"version": 2}', "data_not_valid"),
+        ('{"version": 3, "items": []}', "data_too_new"),
     ],
 )
 def test_a_data_file_with_a_problem_stops_before_the_first_write(run, vault, content, problem):

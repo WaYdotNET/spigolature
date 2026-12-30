@@ -19,13 +19,17 @@ ENOUGH = 10
 
 @dataclass(frozen=True)
 class Trend:
-    """One number for each period, the last one is the current one. `better` tells which change is good."""
+    """One number for each period, the last one is the current one. `better` tells which change is good.
+
+    `note` tells what the current value counts, when it does not count everything.
+    """
 
     name: str
     tone: str
     values: list[float | None]
     show: Callable[[float], str]
     better: int = SAME
+    note: str = ""
 
     @property
     def now(self) -> float | None:
@@ -59,6 +63,27 @@ def trends_of(history: list[Totals], texts: Texts) -> list[Trend]:
         Trend("trend_cost", "cyan", [item.cost or None for item in history], texts.money),
         Trend("trend_cost_of_merge", "blue", [item.cost_of_merge for item in history], texts.money, LESS),
     ]
+
+
+def review_trends(history: list[Totals], texts: Texts) -> list[Trend]:
+    """Return the two parts of the time to merge, or nothing when no merged request had a review."""
+    last = history[-1]
+    note = texts.say("of_merged", n=len(last.reviewed_merges), all=len(last.did("merged")))
+    waits = [item.review_wait_hours for item in history]
+    afters = [item.after_review_hours for item in history]
+    found = [
+        Trend("trend_review_wait", "yellow", waits, texts.duration, LESS, note),
+        Trend("trend_after_review", "orange", afters, texts.duration, LESS, note),
+    ]
+    return found if any(item.reviewed_merges for item in history) else []
+
+
+def with_parts(history: list[Totals], texts: Texts) -> list[Trend]:
+    """Return the trends of some periods, with the two parts of the time to merge in its place when they are known."""
+    found = trends_of(history, texts)
+    place = [trend.name for trend in found].index("trend_hours")
+    found[place : place + 1] = review_trends(history, texts) or [found[place]]
+    return found
 
 
 def solid(trend: Trend, history: Sequence[Totals]) -> list[bool]:
@@ -98,11 +123,16 @@ def has_history(trend: Trend) -> bool:
     return sum(map(bool, trend.values)) > 1
 
 
+def value_text(trend: Trend, value: float | None) -> str:
+    """Return a value as a text. A period with nothing to measure has a dash, and not a zero."""
+    return "–" if value is None else trend.show(value)
+
+
 def columns(trend: Trend) -> str:
     """Return a small column for each value."""
     top = max((value for value in trend.values if value), default=1)
     bars = (
-        f'<i style="height:{max((value or 0) / top, 0.03):.0%}" title="{escape(trend.show(value or 0))}"></i>'
+        f'<i style="height:{max((value or 0) / top, 0.03):.0%}" title="{escape(value_text(trend, value))}"></i>'
         for value in trend.values
     )
     return f'<div class="columns">{"".join(bars)}</div>'
@@ -112,9 +142,10 @@ def tile(trend: Trend, texts: Texts, judged: bool) -> str:
     """Return the current value with its history. A number that never had a value has no tile."""
     if not any(trend.values):
         return ""
-    value = trend.show(trend.now) if trend.now is not None else "–"
-    words = f"<span>{text(texts.say(trend.name))}</span>{change(trend, texts, judged)}"
-    return f'<div class="tile {trend.tone}"><b>{value}</b>{words}{columns(trend) if has_history(trend) else ""}</div>'
+    note = f"<small>{text(trend.note)}</small>" if trend.note else ""
+    words = f"<span>{text(texts.say(trend.name))}</span>{change(trend, texts, judged)}{note}"
+    bars = columns(trend) if has_history(trend) else ""
+    return f'<div class="tile {trend.tone}"><b>{value_text(trend, trend.now)}</b>{words}{bars}</div>'
 
 
 def tiles(shown: Iterable[Trend], texts: Texts, judged: bool) -> str:
