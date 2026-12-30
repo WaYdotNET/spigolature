@@ -1,6 +1,6 @@
 [project]
 name = "spigolature"
-version = "0.3.0"
+version = "0.4.0"
 description = "Work dashboards for Obsidian, from the traces that the work already leaves."
 readme = "README.md"
 license = "MIT"
