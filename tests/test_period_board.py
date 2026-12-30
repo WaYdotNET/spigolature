@@ -35,6 +35,13 @@ def test_a_week_that_is_not_complete_says_it_and_has_no_judgment():
     assert "<b>1</b><span>PR unite</span><small>di solito 3</small>" in page
 
 
+@pytest.mark.parametrize("kind", ["weekly", "monthly", "quarterly", "yearly"])
+def test_a_period_says_how_many_requests_were_opened(kind):
+    found = (make_request(1, "opened", "merged"), make_request(2, "opened"))
+
+    assert "<span>PR unite</span><small>2 aperte</small>" in render(kind, Day(DATE, requests=found))
+
+
 def test_the_parts_of_a_month_are_its_weeks():
     page = render("monthly", week_day(0), week_day(1))
 

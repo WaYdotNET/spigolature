@@ -392,6 +392,18 @@ def test_the_trends_compare_the_last_seven_days_with_the_weeks_before():
     assert '<b>4</b><span>PR unite</span><small class="good">↑ di solito 1</small>' in render(["trends"], None, *days)
 
 
+def test_the_merged_requests_say_how_many_were_opened():
+    both, only_opened = make_request(1, "opened", "merged"), make_request(2, "opened")
+
+    page = render(["trends"], None, Day(YESTERDAY, requests=(both, only_opened)))
+
+    assert "<b>1</b><span>PR unite</span><small>2 aperte</small>" in page
+
+
+def test_with_no_opened_request_the_merged_ones_have_no_note():
+    assert "aperte" not in render(["trends"], None, Day(YESTERDAY, requests=(make_request(1, "merged"),)))
+
+
 def test_the_home_shows_the_two_parts_of_the_time_to_merge():
     now = Day(YESTERDAY, requests=(make_reviewed(1, wait=6, after=1), make_request(2, "merged")))
     before = Day(YESTERDAY - dt.timedelta(days=7), requests=(make_reviewed(3, wait=3, after=2),))

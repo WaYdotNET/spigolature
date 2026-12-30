@@ -396,7 +396,8 @@ def trend_box(home: Home) -> str:
     """Return the last seven days until yesterday, against the weeks before."""
     texts = home.context.texts
     history = [home.last(7, weeks_ago) for weeks_ago in reversed(range(WEEKS))]
-    tiles = trends.tiles(trends.with_parts(history, texts), texts, judged=True)
+    shown = trends.with_opened(trends.with_parts(history, texts), history, texts)
+    tiles = trends.tiles(shown, texts, judged=True)
     note = html.text(home.say("trends_note", n=trends.COMPARED))
     return html.block(f"<h2>{html.text(home.say('trends_title'))} <small>{note}</small></h2>{tiles}" if tiles else "")
 

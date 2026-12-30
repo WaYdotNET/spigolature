@@ -2,7 +2,7 @@
 
 import statistics
 from collections.abc import Callable, Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from spigolature.boards.html import escape, text
 from spigolature.texts import Texts
@@ -84,6 +84,13 @@ def with_parts(history: list[Totals], texts: Texts) -> list[Trend]:
     place = [trend.name for trend in found].index("trend_hours")
     found[place : place + 1] = review_trends(history, texts) or [found[place]]
     return found
+
+
+def with_opened(found: Sequence[Trend], history: Sequence[Totals], texts: Texts) -> list[Trend]:
+    """Add to the merged requests how many the user opened, because the open work grows when they are more."""
+    opened = len(history[-1].did("opened"))
+    note = texts.say("opened_too", n=opened) if opened else ""
+    return [replace(trend, note=note) if trend.name == "trend_merged" else trend for trend in found]
 
 
 def solid(trend: Trend, history: Sequence[Totals]) -> list[bool]:

@@ -30,7 +30,8 @@ def tiles(period: Period, context: Context) -> str:
     """Return the numbers of a period with the ones before it. A period that is not complete has no judgment."""
     history = context.book.history(period, HISTORY)
     judged = not context.book.is_open(period)
-    return html.block(trends.tiles(trends.trends_of(history, context.texts), context.texts, judged))
+    shown = trends.with_opened(trends.trends_of(history, context.texts), history, context.texts)
+    return html.block(trends.tiles(shown, context.texts, judged))
 
 
 def child_card(period: Period, context: Context) -> str:

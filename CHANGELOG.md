@@ -7,6 +7,7 @@ All notable changes to this project are in this file. The versions follow [Seman
 - The home has a new column, "Ask for a review": your open PRs that wait for a review that nobody was asked to do. Before, they were in the turn of others.
 - A PR to repair says which check is red, for example "unit-test +1". The hint has all the names.
 - "Cards in progress" counts the cards with no trace of work: no commit, no PR and no AI session of the last 14 days names them, and no open PR. They are the first ones of the box. Before, it trusted the date of the last change, which a bulk change moves.
+- The number of the merged PRs has a note with the opened ones of the same days, for example "91 opened". The open work grows when they are more.
 - `approval_checks` in `[github]` has the names of the checks that stay red until a person approves. A PR that has only these red checks waits for a review, and it is not something to repair.
 - A bar of the waits is full at 30 days. Before, one very old PR made all the other bars too short to see.
 - The pages are lighter. The squares of the year map have a hint and no link, so the home is much smaller. To open a past day, use the calendar of Obsidian.
