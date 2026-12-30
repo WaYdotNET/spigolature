@@ -33,7 +33,7 @@ class OpenRequest:
     """One open change request. `for_team` is a review that a team must do, and not the user.
 
     `nobody_asked` is an own request with no reviewer and no review. `since` is when the wait of its step started, or
-    None when the source does not tell it.
+    None when the source does not tell it. `red` has the names of the red checks, when the source gives them.
     """
 
     repo: str
@@ -50,6 +50,7 @@ class OpenRequest:
     for_team: bool = False
     since: dt.datetime | None = None
     nobody_asked: bool = False
+    red: tuple[str, ...] = ()
 
     def step(self, now: dt.datetime) -> str:
         """Return what the request needs to go on."""

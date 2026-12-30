@@ -149,7 +149,7 @@ def open_request(maker: Maker, days: int, **state: object) -> live.OpenRequest:
 OWN = (
     (1, {"approved": True}),
     (2, {"approved": True}),
-    (1, {"problem": live.CHECKS}),
+    (1, {"problem": live.CHECKS, "red": ("ci/unit-test", "ci/lint")}),
     (3, {"problem": live.CONFLICT, "since": None}),
     (2, {}),
     (1, {"nobody_asked": True}),

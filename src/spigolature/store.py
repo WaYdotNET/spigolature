@@ -18,7 +18,7 @@ KINDS = {
     "documents": Document,
 }
 TIMES = ("time", "opened", "merged", "updated", "since", "ready", "first_review")
-LISTS = ("did",)
+LISTS = ("did", "red")
 
 
 def day_path(folder: Path, day: dt.date) -> Path:

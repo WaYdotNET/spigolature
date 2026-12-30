@@ -227,6 +227,12 @@ def to_repair(node: dict, config: Config) -> list[dict]:
     return [check for check in red_checks(node) if name_of(check) not in config.approval_checks]
 
 
+def red_names(node: dict, config: Config) -> tuple[str, ...]:
+    """Return the names of the checks to repair. A check that contains another one, by its path, says nothing new."""
+    names = dict.fromkeys(filter(None, map(name_of, to_repair(node, config))))
+    return tuple(name for name in names if not any(other.startswith(f"{name}/") for other in names))
+
+
 def misses_approval(node: dict, config: Config) -> bool:
     """Tell if every red check waits for an approval, so nothing is broken."""
     return bool(red_checks(node)) and not to_repair(node, config)
@@ -342,6 +348,7 @@ def own_open(config: Config) -> list[live.OpenRequest]:
             problem=problem(node, config),
             checks_run=checks(node) in RUNNING,
             nobody_asked=nobody_asked(node, config),
+            red=red_names(node, config),
         )
         for node in find_open("author:@me", OPEN_FIELDS + STATE_FIELDS)
     ]

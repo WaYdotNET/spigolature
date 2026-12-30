@@ -218,3 +218,26 @@ def test_the_wait_of_a_repair_starts_from_the_first_check_that_is_really_red(git
     github.answer("open", [node(**RED, runs=[GATE, check_run("FAILURE", 6)])])
 
     assert source.own_open(make_config(approval_checks=("needs-approval",)))[0].since == on_day(6)
+
+
+@pytest.mark.parametrize(
+    ("runs", "red"),
+    [
+        ([check_run("FAILURE", 3), GATE], ("unit-test",)),
+        ([check_run("FAILURE", 3, "ci/shop"), check_run("FAILURE", 4, "ci/shop/lint")], ("ci/shop/lint",)),
+        ([check_run("FAILURE", 3, "ci/shop"), check_run("FAILURE", 4, "ci/shop-api")], ("ci/shop", "ci/shop-api")),
+        ([check_run("FAILURE", 3), check_run("TIMED_OUT", 4)], ("unit-test",)),
+        ([check_run("SUCCESS", 3, "lint"), check_run("FAILURE", 3)], ("unit-test",)),
+    ],
+    ids=["no approval", "a check in another one", "a name that starts the same", "two times", "only the red ones"],
+)
+def test_the_names_of_the_red_checks(github, runs, red):
+    github.answer("open", [node(**RED, runs=runs)])
+
+    assert source.own_open(make_config(approval_checks=("needs-approval",)))[0].red == red
+
+
+def test_a_part_of_the_checks_gives_no_name(github):
+    github.answer("open", [node(**RED, runs=[check_run("FAILURE", 3)], more_runs=True)])
+
+    assert source.own_open(make_config())[0].red == ()

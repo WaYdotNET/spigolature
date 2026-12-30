@@ -164,7 +164,7 @@ def test_the_requests_to_merge_and_to_repair():
     page = render(["changes"], {"open": found})
 
     assert row("title 1", "shop#1", "7%", "2 g") in page
-    assert row("title 2", "shop#2 · check rossi", "0%", "oggi") in page
+    assert 'title 2</a><small title="check rossi · shop#2">check rossi · shop#2</small><b>oggi</b>' in page
     assert page.index("Tocca a te") < page.index("title 1") < page.index("title 2")
     assert "Tocca ad altri" not in page
 
@@ -176,6 +176,23 @@ def test_a_request_that_waits_for_a_review_is_the_turn_of_others():
 
     assert page.index("title 1") < page.index("Tocca ad altri") < page.index("title 2") < page.index("title 3")
     assert row("title 2", "shop#2", "13%", "4 g") in page
+
+
+@pytest.mark.parametrize(
+    ("red", "note", "hint"),
+    [
+        ((), "check rossi · shop#1", "check rossi · shop#1"),
+        (("ci/shop/lint",), "lint · shop#1", "ci/shop/lint · shop#1"),
+        (("unit-test", "ci/lint", "ci/docs"), "unit-test +2 · shop#1", "unit-test, ci/lint, ci/docs · shop#1"),
+        (("test (a/b)",), "test (a/b) · shop#1", "test (a/b) · shop#1"),
+        (('<b>"x"',), '&lt;b&gt;"x" · shop#1', "&lt;b&gt;&quot;x&quot; · shop#1"),
+    ],
+    ids=["not known", "one", "more", "a slash in the parentheses", "signs of HTML"],
+)
+def test_a_request_to_repair_says_which_check_is_red(red, note, hint):
+    page = render(["changes"], {"open": [open_request(1, problem="checks", red=red)]})
+
+    assert f'<small title="{hint}">{note}</small>' in page
 
 
 def test_a_request_that_nobody_was_asked_to_review_is_the_turn_of_the_user():
@@ -204,7 +221,7 @@ def test_a_wait_with_no_start_is_last_and_has_no_time_and_no_bar():
     page = render(["changes"], {"open": found})
 
     assert page.index("title 2") < page.index("title 1")
-    assert "title 1</a><small>shop#1 · conflitto</small></div>" in page
+    assert 'title 1</a><small title="conflitto · shop#1">conflitto · shop#1</small></div>' in page
 
 
 def test_an_approved_request_with_checks_that_run_waits_for_them():
@@ -357,7 +374,7 @@ KEY = ("github", "open")
 
 def test_the_cache_gives_back_the_same_data(tmp_path):
     data = {
-        KEY: Part(MOMENT, [open_request(waits=2)]),
+        KEY: Part(MOMENT, [open_request(waits=2, red=("lint", "unit-test"))]),
         ("jira", "cards"): Part(MOMENT, [open_card()], failed=True),
         ("claude", "sessions"): Part(MOMENT, [open_session()]),
     }

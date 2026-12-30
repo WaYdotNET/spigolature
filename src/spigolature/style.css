@@ -340,6 +340,9 @@
     grid: auto / auto-flow 1fr;
     gap: 28px;
   }
+  .spigo .turns .cards {
+    grid: auto / auto-flow minmax(0, 1fr);
+  }
 }
 .spigo h4 {
   font-size: 1em;
@@ -360,7 +363,7 @@
   padding: 6px 0;
   border-top: 1px solid var(--line);
 }
-.spigo :is(.item, .row, .wait) > :is(a, span) {
+.spigo :is(.item, .row, .wait) > :is(a, span, small[title]) {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;

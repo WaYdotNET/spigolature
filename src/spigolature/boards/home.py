@@ -5,7 +5,7 @@ import math
 import statistics
 from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import partial
 from itertools import groupby
 
@@ -174,11 +174,15 @@ def card_number(home: Home) -> str:
 
 @dataclass(frozen=True)
 class Wait:
-    """One row. `days` is None when nobody tells when the wait started: then the row has no time and no bar."""
+    """One row. `days` is None when nobody tells when the wait started: then the row has no time and no bar.
+
+    `hint` is the complete note, for a note that can be too long.
+    """
 
     content: str
     note: str
     days: int | None = None
+    hint: str = ""
 
 
 @dataclass(frozen=True)
@@ -226,6 +230,33 @@ def request_waits(requests: Sequence[OpenRequest], reason: Callable[[OpenRequest
     ]
 
 
+def short_check(name: str) -> str:
+    """Return the last part of the path of a check. A matrix can have a path too, in its parentheses."""
+    path, mark, matrix = name.partition(" (")
+    return path.rpartition("/")[2] + mark + matrix
+
+
+def red_note(red: Sequence[str]) -> str:
+    """Return the name of the first red check, and how many more there are."""
+    others = f" +{len(red) - 1}" if len(red) > 1 else ""
+    return f"{short_check(red[0])}{others}"
+
+
+def repair_wait(request: OpenRequest, wait: Wait, home: Home) -> Wait:
+    """Put what stops a request before its number, because the end of a long note is only in the hint."""
+    if request.problem == live.CHECKS and request.red:
+        reason, complete = red_note(request.red), ", ".join(request.red)
+    else:
+        reason = complete = home.say(f"problem_{request.problem}")
+    return replace(wait, note=f"{reason} · {wait.note}", hint=f"{complete} · {wait.note}")
+
+
+def repair_waits(requests: Sequence[OpenRequest], home: Home) -> list[Wait]:
+    """Return a row for each request to repair."""
+    waits = request_waits(requests, lambda _item: "", home)
+    return [repair_wait(request, wait, home) for request, wait in zip(requests, waits, strict=True)]
+
+
 def session_queues(home: Home) -> list[Queue]:
     """Return the sessions that wait for the user."""
     return [Queue("sessions_column", "blue", [session_wait(session, home) for session in waiting_sessions(home)])]
@@ -241,7 +272,7 @@ def change_queues(home: Home) -> list[Queue]:
     groups = by_step(home)
     ask = request_waits(groups[ASK], lambda _item: "", home)
     ready = request_waits(groups[READY], lambda _item: "", home)
-    broken = request_waits(groups[BROKEN], lambda item: home.say(f"problem_{item.problem}"), home)
+    broken = repair_waits(groups[BROKEN], home)
     return [
         Queue("step_ask", "orange", ask),
         Queue("step_ready", "green", ready),
@@ -267,9 +298,10 @@ def queues(kinds: dict[str, Callable[[Home], list[Queue]]], boxes: Sequence[str]
 
 def wait_row(wait: Wait, home: Home) -> str:
     """Return a row, with its time and its bar when the start of the wait is known."""
+    content = wait.content + html.note(wait.note, wait.hint)
     if wait.days is None:
-        return html.wait(wait.content, wait.note)
-    return html.wait(wait.content, wait.note, home.days(wait.days), min(wait.days / FULL_BAR, 1))
+        return html.wait(content)
+    return html.wait(content, home.days(wait.days), min(wait.days / FULL_BAR, 1))
 
 
 def turn(name: str, found: Sequence[Queue], home: Home) -> str:
