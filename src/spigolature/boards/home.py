@@ -9,6 +9,7 @@ from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, replace
 from functools import partial
 from itertools import groupby
+from urllib.parse import quote_plus
 
 from spigolature import live, periods
 from spigolature.boards import html, parts, ranking, trends
@@ -28,6 +29,7 @@ PEOPLE = 8
 IN_PROGRESS = "in-progress"
 # The days of a full bar. One wait of two years must not make all the other bars invisible.
 FULL_BAR = 30
+STALE_WORDS = "is:open is:pr author:@me archived:false draft:false"
 # A slash that is not in parentheses.
 PATH_MARK = re.compile(r"/(?![^()]*\))")
 
@@ -138,7 +140,12 @@ def by_step(home: Home) -> dict[str, list[OpenRequest]]:
 
 def number(tone: str, value: int, name: str, detail: str) -> str:
     """Return one number that asks for an action, or nothing when there is nothing to do."""
-    words = f"<span>{html.text(name)}</span><small>{html.text(detail)}</small>"
+    return number_of(tone, value, html.text(name), detail)
+
+
+def number_of(tone: str, value: int, label: str, detail: str) -> str:
+    """Return the same number with a label in HTML."""
+    words = f"<span>{label}</span><small>{html.text(detail)}</small>"
     return f'<div class="tile {tone}"><b>{value}</b>{words}</div>' if value else ""
 
 
@@ -154,13 +161,30 @@ def review_number(home: Home) -> str:
     return number("pink", len(active_reviews(home)), home.say("reviews_todo"), detail)
 
 
+def stale_search(home: Home) -> str:
+    """Return the address of the requests with no news on GitHub, the oldest first."""
+    words = f"{STALE_WORDS} updated:<={live.stale_limit(home.now):%Y-%m-%dT%H:%M:%SZ} sort:updated-asc"
+    return f"https://github.com/pulls?q={quote_plus(words)}"
+
+
+def stale_label(home: Home) -> str:
+    """Return the name of the requests with no news. With GitHub, it is a link, because the home has no list."""
+    name = html.text(home.say("step_stale"))
+    if ("github", "open") not in home.live:
+        return name
+    hints = [home.say("stale_hint"), home.say("stale_hint_gitlab") if ("gitlab", "open") in home.live else ""]
+    return html.link(stale_search(home), name, hint=" ".join(filter(None, hints)))
+
+
 def change_numbers(home: Home) -> str:
     """Return the number of requests to merge, to repair and with no news."""
-    groups = by_step(home)
-    tones = {READY: "green", BROKEN: "yellow", STALE: "muted"}
+    groups, days = by_step(home), live.STALE_DAYS
     return "".join(
-        number(tone, len(groups[step]), home.say(f"step_{step}"), home.say(f"step_{step}_why", n=live.STALE_DAYS))
-        for step, tone in tones.items()
+        [
+            number("green", len(groups[READY]), home.say("step_ready"), home.say("step_ready_why")),
+            number("yellow", len(groups[BROKEN]), home.say("step_broken"), home.say("step_broken_why")),
+            number_of("muted", len(groups[STALE]), stale_label(home), home.say("step_stale_why", n=days)),
+        ]
     )
 
 

@@ -6,7 +6,7 @@ import re
 import pytest
 from factories import DATE, make_commit, make_context, make_request, make_usage
 
-from spigolature import config, groups, periods, review
+from spigolature import config, digest, groups, periods
 from spigolature.boards import growth, period, report
 from spigolature.days import Card, Day
 from spigolature.errors import UserError
@@ -310,9 +310,9 @@ def test_the_cost_needs_data_for_all_the_days_that_it_compares(first, shown):
 def test_the_review_of_a_year_gets_the_numbers_of_each_group():
     context = make_context(merged(LAST_YEAR, 1), merged(DATE, 2, 3), groups=GROUPS)
 
-    digest = review.digest(periods.of_day("yearly", DATE), context)
+    text = digest.write(periods.of_day("yearly", DATE), context)
 
-    assert "- Lavoro, PR unite: 2025 1, 2026 2\n" in digest
+    assert "- Lavoro, PR unite: 2025 1, 2026 2\n" in text
 
 
 def test_the_review_of_a_year_that_ended_has_its_whole_year():

@@ -173,7 +173,7 @@ daily = "08:30"
 - **`ai`** ranks the tools, the models and the projects by tokens. Most tokens are the ones that the cache gives again, and the title says how many. The work in a folder that is not a repository has its own line.
 - **`properties = true`** writes `merged`, `reviews`, `cards`, `ai_cost` and other properties in those notes, only after the period ends. A Bases table can sort and filter them.
 - **`team`** shows how many cards each person has in progress. It has the names of your colleagues, so it is off by default. It is the work of now, and not a score.
-- **`[review]`**, with `enabled = true`, sends the digest of a quarter or of a year to a model, with a command such as `["claude", "-p"]`. It is off by default.
+- **`[review]`**, with `enabled = true`, sends the digest of a quarter or of a year to a model, with a command such as `["claude", "-p"]`. It is off by default. The digest has the counts of everything, by repository, project and status, and at most 150 titles of each list: merged pull requests, cards and open documents. The repositories and the projects share these places, so a large one does not hide the others.
 
 ## Your data
 
