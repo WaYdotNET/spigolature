@@ -111,11 +111,9 @@ def test_a_session_of_another_day_has_its_day():
 
 def test_the_row_of_a_session_does_not_change_with_the_clock():
     parts = {("claude", "sessions"): Part(MOMENT, [open_session()])}
-    moments = (MOMENT, MOMENT + dt.timedelta(hours=1))
+    now, later = (Home(make_context(), parts, moment) for moment in (MOMENT, MOMENT + dt.timedelta(hours=1)))
 
-    pages = {home.render(["sessions"], Home(make_context(), parts, now)) for now in moments}
-
-    assert len(pages) == 1
+    assert home.render(["sessions"], now) == home.render(["sessions"], later)
 
 
 def test_two_sessions_with_no_title_stay_separate():
@@ -207,7 +205,9 @@ def test_each_kind_shows_its_first_rows_and_how_many_are_hidden():
 
     page = render(["reviews", "changes"], {"open": broken + waiting, "reviews": [open_request(20, waits=0)]})
 
-    assert [number for number in range(1, 21) if f"title {number}<" in page] == [3, 4, 5, 13, 14, 15, 16, 17, 20]
+    assert page.index("title 5<") < page.index("title 3<") < page.index("title 17<") < page.index("title 13<")
+    assert "title 2<" not in page
+    assert "title 12<" not in page
     assert page.count("<p>altre 2</p>") == 2
 
 

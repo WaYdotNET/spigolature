@@ -138,7 +138,8 @@ STATE_FIELDS = (
     " mergeable latestOpinionatedReviews(first: 10) { nodes { state submittedAt author { __typename } } }"
     " timelineItems(last: 20, itemTypes: [READY_FOR_REVIEW_EVENT, REVIEW_REQUESTED_EVENT]) { nodes {"
     " ... on ReadyForReviewEvent { createdAt } ... on ReviewRequestedEvent { createdAt } } }"
-    " commits(last: 1) { nodes { commit { statusCheckRollup { state contexts(first: 100) { nodes {"
+    " commits(last: 1) { nodes { commit { statusCheckRollup { state contexts(first: 100) {"
+    " pageInfo { hasNextPage } nodes {"
     " ... on CheckRun { conclusion completedAt } ... on StatusContext { state createdAt } } } } } } }"
 )
 ASKED_FIELDS = (
@@ -180,26 +181,28 @@ def approvals(node: dict, bots_count: bool) -> list[str]:
 
 
 # The times of GitHub are all in UTC and in the same format, so their text has their order.
-def refused(node: dict) -> str:
+def refused_at(node: dict) -> str:
     """Return the time of the last review that asks for changes."""
     reviews = node["latestOpinionatedReviews"]["nodes"]
     return max(review["submittedAt"] for review in reviews if review["state"] == "CHANGES_REQUESTED")
 
 
-def turned_red(node: dict) -> str:
-    """Return the time of the first red check, or an empty text when no check has it."""
-    found = rollup(node)["contexts"]["nodes"]
-    red = (check for check in found if (check.get("conclusion") or check.get("state")) in RED_CHECKS)
+def red_at(node: dict) -> str:
+    """Return the time of the first red check, or an empty text when no check has it, or when some are not here."""
+    contexts = rollup(node)["contexts"]
+    if contexts["pageInfo"]["hasNextPage"]:
+        return ""
+    red = (check for check in contexts["nodes"] if (check.get("conclusion") or check.get("state")) in RED_CHECKS)
     return min(filter(None, (check.get("completedAt") or check.get("createdAt") for check in red)), default="")
 
 
-def asked(node: dict) -> str:
-    """Return when a request was ready for its review: the last time that somebody asked for it, or its opening."""
+def asked_at(node: dict) -> str:
+    """Return the last time that somebody asked for a review or ended the draft, or else the opening."""
     return max((event["createdAt"] for event in node["timelineItems"]["nodes"]), default=node["createdAt"])
 
 
 # GitHub does not tell when a conflict started.
-PROBLEM_STARTS = {live.CONFLICT: lambda _node: "", live.CHANGES: refused, live.CHECKS: turned_red}
+PROBLEM_STARTS = {live.CONFLICT: lambda _node: "", live.CHANGES: refused_at, live.CHECKS: red_at}
 
 
 def wait_start(node: dict, bots_count: bool) -> str:
@@ -208,11 +211,11 @@ def wait_start(node: dict, bots_count: bool) -> str:
         return PROBLEM_STARTS[reason](node)
     approved = approvals(node, bots_count)
     if not approved:
-        return asked(node)
+        return asked_at(node)
     return "" if checks(node) in RUNNING else max(approved)
 
 
-def asked_user(node: dict) -> str:
+def user_asked_at(node: dict) -> str:
     """Return the last time that somebody asked the user for a review. The reviewer of a request can be a team."""
     events = node["timelineItems"]["nodes"]
     return max(
@@ -260,7 +263,7 @@ def own_open(config: Config) -> list[live.OpenRequest]:
 def to_review(_config: Config) -> list[live.OpenRequest]:
     """Return the requests that wait for a review of the user, or of a team of the user."""
     found = find_open("draft:false user-review-requested:@me", OPEN_FIELDS + ASKED_FIELDS)
-    direct = {node["url"]: asked_user(node) for node in found}
+    direct = {node["url"]: user_asked_at(node) for node in found}
     every = find_open("draft:false review-requested:@me")
     return [open_request(node, direct.get(node["url"], ""), for_team=node["url"] not in direct) for node in every]
 

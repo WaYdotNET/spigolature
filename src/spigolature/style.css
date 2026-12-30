@@ -183,9 +183,8 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
   gap: 12px var(--gap, 12px);
-  margin-bottom: 12px;
 }
-.spigo > .card {
+.spigo > :is(.card, .cards) {
   margin-bottom: 12px;
 }
 .spigo .card {
@@ -325,6 +324,7 @@
 /* The waits. All the columns have one width, and the bars one scale. */
 .spigo .turns {
   --gap: 28px;
+  gap: 12px;
 }
 @container (max-width: 1229px) {
   .spigo .turns .cards {
@@ -482,7 +482,7 @@
   font-weight: bold;
 }
 
-/* On paper: no closed lists, no links, the same colors, and no box on two pages. */
+/* On paper: no closed lists, no tabs, the same colors, and no box on two pages. */
 @media print {
   .spigo {
     font-size: 11px;

@@ -1,6 +1,7 @@
 """The home: what waits for the user, how the work goes, and the context."""
 
 import datetime as dt
+import math
 import statistics
 from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
@@ -113,7 +114,7 @@ def waiting_sessions(home: Home) -> list[OpenSession]:
 
 def longest_first(requests: Iterable[OpenRequest]) -> list[OpenRequest]:
     """Return the requests with the longest wait first, and the ones with no known start at the end."""
-    return sorted(requests, key=lambda item: (item.since is None, item.since or item.opened))
+    return sorted(requests, key=lambda item: item.since.timestamp() if item.since else math.inf)
 
 
 def active_reviews(home: Home) -> list[OpenRequest]:
@@ -180,9 +181,12 @@ class Wait:
 
 @dataclass(frozen=True)
 class Queue:
-    """What waits for the same reason, in the order of the page, which shows only the first rows."""
+    """What waits for the same reason, in the order of the page, which shows only the first rows.
 
-    title: str
+    `name` is the key of its title in the language files.
+    """
+
+    name: str
     tone: str
     waits: list[Wait]
     rows: int = 3
@@ -241,7 +245,7 @@ def change_queues(home: Home) -> list[Queue]:
 def others_queues(home: Home) -> list[Queue]:
     """Return the requests of the user that wait for other people. An approved one waits only for its checks."""
     waits = request_waits(by_step(home)[WAITING], lambda item: home.say("checks_run") if item.approved else "", home)
-    return [Queue("step_waiting", "muted", waits, rows=5)]
+    return [Queue("step_waiting", "cyan", waits, rows=5)]
 
 
 # The boxes of the config that are in the same box of the home, with what waits for the user in each one.
@@ -261,20 +265,20 @@ def wait_row(wait: Wait, longest: int, home: Home) -> str:
     return html.wait(wait.content, wait.note, home.days(wait.days), wait.days / longest)
 
 
-def turn(title: str, found: Sequence[Queue], longest: int, home: Home) -> str:
+def turn(name: str, found: Sequence[Queue], longest: int, home: Home) -> str:
     """Return who must act, with a column for each reason, or nothing when nothing waits.
 
     In a wide page, the two turns are parts of one grid, so all the columns have the same width.
     """
+    if not found:
+        return ""
     columns = []
     for queue in found:
         rows = "".join(wait_row(wait, longest, home) for wait in queue.shown)
         hidden = len(queue.waits) - len(queue.shown)
         more = html.paragraph(home.say("waits_more", n=hidden) if hidden else "")
-        columns.append(f'<div class="{queue.tone}"><h4>{html.text(home.say(queue.title))}</h4>{rows}{more}</div>')
-    if not found:
-        return ""
-    content = f'<h3>{html.text(home.say(title))}</h3><div class="cards">{"".join(columns)}</div>'
+        columns.append(f'<div class="{queue.tone}"><h4>{html.text(home.say(queue.name))}</h4>{rows}{more}</div>')
+    content = f"<h3>{html.text(home.say(name))}</h3>{html.grid(columns)}"
     return f'<div style="grid-column:span {len(found)}">{content}</div>'
 
 
@@ -302,8 +306,7 @@ def card_box(home: Home) -> str:
         html.item(html.link(card.url, html.text(card.title)), f"{card.key} · {card.status} · {home.ago(card.updated)}")
         for card in cards[: parts.ROWS]
     ]
-    content = [f'<div class="cards">{"".join(rows)}</div>'] if rows else []
-    return html.card(html.text(home.say("cards_now")), content, "purple")
+    return html.card(html.text(home.say("cards_now")), [html.grid(rows)] if rows else [], "purple")
 
 
 # ---------------------------------------------------------------- context

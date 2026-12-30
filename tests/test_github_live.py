@@ -9,9 +9,11 @@ from spigolature.errors import SourceError
 from spigolature.sources import github as source
 
 
-def node(number=1, mergeable="MERGEABLE", checks="SUCCESS", reviews=(), runs=(), asked=()):
+def node(number=1, mergeable="MERGEABLE", checks="SUCCESS", reviews=(), runs=(), asked=(), more_runs=False):
     """Build an open pull request as GitHub gives it."""
-    rollup = {"state": checks, "contexts": {"nodes": list(runs)}} if checks else None
+    rollup = (
+        {"state": checks, "contexts": {"pageInfo": {"hasNextPage": more_runs}, "nodes": list(runs)}} if checks else None
+    )
     return {
         "number": number,
         "title": "add a page",
@@ -108,8 +110,13 @@ def test_the_start_of_a_wait(github, changes, since):
 
 @pytest.mark.parametrize(
     "changes",
-    [{"mergeable": "CONFLICTING", "asked": [ask_for(2)]}, RED, {"reviews": [PERSON], "checks": "PENDING"}],
-    ids=["conflict", "red with no time", "approved and the checks run"],
+    [
+        {"mergeable": "CONFLICTING", "asked": [ask_for(2)]},
+        RED,
+        {**RED, "runs": [check_run("FAILURE", 6)], "more_runs": True},
+        {"reviews": [PERSON], "checks": "PENDING"},
+    ],
+    ids=["conflict", "red with no time", "red with checks that are not in the answer", "approved and the checks run"],
 )
 def test_a_wait_with_no_known_start(github, changes):
     github.answer("open", [node(**changes)])

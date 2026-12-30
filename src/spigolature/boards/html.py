@@ -62,10 +62,15 @@ def titled(title: str, note: str) -> str:
     return f"{text(title)} <small>{text(note)}</small>"
 
 
+def grid(items: Iterable[str]) -> str:
+    """Return some HTML side by side, or nothing when all of it is empty."""
+    content = "".join(items)
+    return f'<div class="cards">{content}</div>' if content else ""
+
+
 def cards(boxes: Iterable[str]) -> str:
-    """Return the boxes side by side, or nothing when all of them are empty."""
-    content = "".join(boxes)
-    return block(f'<div class="cards">{content}</div>' if content else "")
+    """Return a part of a board with some boxes side by side."""
+    return block(grid(boxes))
 
 
 def group(name: str, items: Iterable[str]) -> list[str]:
