@@ -34,6 +34,7 @@ class OpenRequest:
 
     `nobody_asked` is an own request with no reviewer and no review. `since` is when the wait of its step started, or
     None when the source does not tell it. `red` has the names of the red checks, when the source gives them.
+    `conflict_unknown` is true when the source does not know yet if there is a conflict.
     """
 
     repo: str
@@ -51,6 +52,7 @@ class OpenRequest:
     since: dt.datetime | None = None
     nobody_asked: bool = False
     red: tuple[str, ...] = ()
+    conflict_unknown: bool = False
 
     def step(self, now: dt.datetime) -> str:
         """Return what the request needs to go on."""
@@ -176,12 +178,30 @@ def ask_all(sources: Iterable[Source], config: Config) -> dict[tuple[str, str], 
         return dict(zip(wanted, answers, strict=True))
 
 
+def with_conflicts(old: list[OpenRequest], new: list[OpenRequest]) -> list[OpenRequest]:
+    """Keep the conflicts of the last answer that the source does not know now.
+
+    After each change of the main branch, GitHub forgets the conflicts, and it finds them again some minutes later.
+    """
+    known = {request.url for request in old if request.problem == CONFLICT}
+    return [
+        replace(request, problem=CONFLICT, since=None) if request.conflict_unknown and request.url in known else request
+        for request in new
+    ]
+
+
+def next_part(last: Part, box: str, records: list, now: dt.datetime) -> Part:
+    """Return the new answer of a source for a box."""
+    return Part(now, with_conflicts(last.records, records) if box == "open" else records)
+
+
 def refresh(old: Live, answers: dict[tuple[str, str], list | SourceError], now: dt.datetime) -> Live:
     """Take the new answers. A source that failed keeps its last good one."""
     new = {}
     for key, answer in answers.items():
+        last = old.get(key, Part(now, []))
         failed = isinstance(answer, SourceError)
-        new[key] = replace(old.get(key, Part(now, [])), failed=True) if failed else Part(now, answer)
+        new[key] = replace(last, failed=True) if failed else next_part(last, key[1], answer, now)
     return new
 
 

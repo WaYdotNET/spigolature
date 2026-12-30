@@ -349,6 +349,7 @@ def own_open(config: Config) -> list[live.OpenRequest]:
             checks_run=checks(node) in RUNNING,
             nobody_asked=nobody_asked(node, config),
             red=red_names(node, config),
+            conflict_unknown=node["mergeable"] == "UNKNOWN",
         )
         for node in find_open("author:@me", OPEN_FIELDS + STATE_FIELDS)
     ]

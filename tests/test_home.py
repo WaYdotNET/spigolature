@@ -506,6 +506,32 @@ def test_a_source_that_fails_keeps_its_last_good_answer_and_the_home_says_it():
     assert "dati del 09/03 alle 18:00" in page
 
 
+def after(old, new):
+    """Return the request after a scan that comes after another one."""
+    return live.refresh({KEY: Part(days_ago(1), [old])}, {KEY: [new]}, MOMENT)[KEY].records[0]
+
+
+def test_a_known_conflict_stays_while_the_source_does_not_know_it():
+    old = open_request(1, problem="conflict")
+
+    found = after(old, open_request(1, approved=True, waits=2, conflict_unknown=True))
+
+    assert (found.problem, found.since, found.step(MOMENT)) == ("conflict", None, "broken")
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        (open_request(1, problem="conflict"), open_request(1, approved=True)),
+        (open_request(1, problem="checks"), open_request(1, approved=True, conflict_unknown=True)),
+        (open_request(2, problem="conflict"), open_request(1, approved=True, conflict_unknown=True)),
+    ],
+    ids=["the conflict ended", "it had no conflict", "another request"],
+)
+def test_a_conflict_does_not_come_back(old, new):
+    assert after(old, new) == new
+
+
 def test_the_words_of_the_live_data_are_in_the_language_files():
     keys = [f"problem_{name}" for name in (live.CONFLICT, live.CHANGES, live.CHECKS)]
     keys += [f"ending_{ending}" for ending in live.ENDINGS]

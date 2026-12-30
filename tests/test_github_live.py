@@ -241,3 +241,10 @@ def test_a_part_of_the_checks_gives_no_name(github):
     github.answer("open", [node(**RED, runs=[check_run("FAILURE", 3)], more_runs=True)])
 
     assert source.own_open(make_config())[0].red == ()
+
+
+@pytest.mark.parametrize(("mergeable", "unknown"), [("UNKNOWN", True), ("MERGEABLE", False), ("CONFLICTING", False)])
+def test_github_can_not_know_yet_if_there_is_a_conflict(github, mergeable, unknown):
+    github.answer("open", [node(mergeable=mergeable)])
+
+    assert source.own_open(make_config())[0].conflict_unknown is unknown

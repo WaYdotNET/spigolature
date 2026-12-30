@@ -9,6 +9,7 @@ All notable changes to this project are in this file. The versions follow [Seman
 - "Cards in progress" counts the cards with no trace of work. No commit, no PR and no AI session of the last 14 days names them, and no open PR does. They are the first ones of the box. Before, it trusted the date of the last change, which a bulk change moves.
 - The number of the merged PRs has a note with the opened ones of the same days, for example "91 opened". The open work grows when they are more.
 - `approval_checks` in `[github]` has the names of the checks that stay red until a person approves. A PR that has only these red checks waits for a review, and it is not something to repair.
+- A PR with a conflict stays in "PRs to repair" when the main branch changes. Before, GitHub did not know the conflict for some minutes, and the PR could look ready to merge.
 - A bar of the waits is full at 30 days. Before, one very old PR made all the other bars too short to see.
 - `spigolature --version` prints the version.
 - The README tells how to remove the program, and `docs/data.md` describes the day files.
