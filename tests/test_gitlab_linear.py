@@ -184,6 +184,14 @@ def test_an_error_in_a_good_answer_is_a_failure(web):
         linear.own_cards(make_config())
 
 
+def test_an_issue_in_progress_tells_when_its_work_started(web):
+    web[0][:] = [page(issue(createdAt="2026-03-01T08:00:00Z", startedAt="2026-03-02T08:00:00Z"))]
+
+    (found,) = linear.own_cards(make_config(linear=""))
+
+    assert found.started == dt.datetime(2026, 3, 2, 8, tzinfo=dt.UTC)
+
+
 def test_the_team_of_linear_is_off_with_no_team(web):
     assert linear.team_cards(make_config(linear="")) == []
     assert web[1] == []

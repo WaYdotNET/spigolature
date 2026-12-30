@@ -76,20 +76,28 @@ def collect(scope: Scope) -> Answer:
 # ---------------------------------------------------------------- live
 
 IN_PROGRESS = 'statusCategory = "In Progress"'
+# All the states in progress are one category, so this is when the work started.
+STARTED = "statuscategorychangedate"
 
 
 def open_cards(config: Config, query: str) -> list[OpenCard]:
     """Return the cards in progress of a search."""
     jira = Jira(config.jira)
-    found = jira.search(f"{query} AND {IN_PROGRESS}", [*FIELDS, "updated", "assignee"])
+    found = jira.search(f"{query} AND {IN_PROGRESS}", [*FIELDS, "updated", "assignee", STARTED])
     return [open_card(jira.card(issue), issue["fields"]) for issue in found]
 
 
+def moment(text: str | None) -> dt.datetime | None:
+    """Return a time of Jira, or None when a card does not have it."""
+    return dt.datetime.strptime(text, "%Y-%m-%dT%H:%M:%S.%f%z") if text else None
+
+
 def open_card(card: Card, fields: dict) -> OpenCard:
-    """Return a card with its person and its last change."""
+    """Return a card with its person, its last change and the start of its work."""
     person = (fields["assignee"] or {}).get("displayName", "")
-    updated = dt.datetime.strptime(fields["updated"], "%Y-%m-%dT%H:%M:%S.%f%z")
-    return OpenCard(card.key, card.title, card.status, card.url, person, updated)
+    return OpenCard(
+        *vars(card).values(), person=person, updated=moment(fields["updated"]), started=moment(fields.get(STARTED))
+    )
 
 
 def own_cards(config: Config) -> list[OpenCard]:

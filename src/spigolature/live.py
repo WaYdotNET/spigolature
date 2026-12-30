@@ -75,7 +75,7 @@ class OpenRequest:
 
 @dataclass(frozen=True)
 class OpenCard:
-    """One card in progress."""
+    """One card in progress. `started` is when the work on it started, or None when the source does not tell it."""
 
     key: str
     title: str
@@ -83,6 +83,7 @@ class OpenCard:
     url: str
     person: str
     updated: dt.datetime
+    started: dt.datetime | None = None
 
 
 @dataclass(frozen=True)

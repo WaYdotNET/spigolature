@@ -89,6 +89,7 @@ def open_cards(wanted: dict) -> list[OpenCard]:
             *vars(card(issue)).values(),
             person=(issue["assignee"] or {}).get("displayName", ""),
             updated=dt.datetime.fromisoformat(issue["updatedAt"]),
+            started=dt.datetime.fromisoformat(issue["startedAt"]) if issue["startedAt"] else None,
         )
         for issue in search({**wanted, **STARTED})
     ]

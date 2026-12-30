@@ -13,7 +13,7 @@ from spigolature import live, periods
 from spigolature.boards import html, parts, ranking, trends
 from spigolature.boards.parts import Context
 from spigolature.boards.period import OPEN
-from spigolature.days import Document
+from spigolature.days import Document, keys_in, named_keys
 from spigolature.links import report as report_page
 from spigolature.live import ASK, BROKEN, ENDINGS, READY, STALE, WAITING, Live, OpenCard, OpenRequest, OpenSession
 from spigolature.periods import ONE_DAY, Period
@@ -161,12 +161,52 @@ def change_numbers(home: Home) -> str:
     )
 
 
+def can_trace(home: Home) -> bool:
+    """Tell if a source gives texts that can name a card."""
+    days = home.context.book.days.values()
+    return home.records("open") is not None or any(day.commits or day.requests or day.sessions for day in days)
+
+
+def traced_keys(home: Home) -> set[str]:
+    """Return the keys of the cards in the texts of the last days, and in the open requests of the user."""
+    days, first = home.context.book.days, home.today - ONE_DAY * (ACTIVE_DAYS - 1)
+    named = (named_keys(day) for date, day in days.items() if first <= date <= home.today)
+    return keys_in(request.title for request in home.records("open") or ()).union(*named)
+
+
+def is_new(card: OpenCard, home: Home) -> bool:
+    """Tell if the work on a card started in the last days."""
+    return card.started is not None and home.age(card.started) < ACTIVE_DAYS
+
+
+def oldest_first(home: Home) -> list[OpenCard]:
+    """Return the cards in progress of the user, the oldest change first."""
+    return sorted(home.records("cards") or (), key=lambda card: card.updated)
+
+
+def cards_with_no_trace(home: Home) -> list[OpenCard]:
+    """Return the cards that no work names, the oldest change first.
+
+    The date of the last change is not a trace, because a bulk change moves it.
+    """
+    if not can_trace(home):
+        return []
+    traced = traced_keys(home)
+    return [card for card in oldest_first(home) if card.key not in traced and not is_new(card, home)]
+
+
+def still_cards(home: Home) -> str:
+    """Return how many cards nobody works on. With no source of traces, only their last change can tell it."""
+    if can_trace(home):
+        name, count = "cards_no_trace", len(cards_with_no_trace(home))
+    else:
+        name, count = "cards_still", sum(home.age(card.updated) > ACTIVE_DAYS for card in home.records("cards") or ())
+    return home.say(name, n=count, days=ACTIVE_DAYS) if count else ""
+
+
 def card_number(home: Home) -> str:
     """Return the number of cards in progress."""
-    cards = home.records("cards") or []
-    still = sum(home.age(card.updated) > ACTIVE_DAYS for card in cards)
-    detail = home.say("cards_still", n=still, days=ACTIVE_DAYS) if still else ""
-    return number("purple", len(cards), home.say("cards_now"), detail)
+    return number("purple", len(home.records("cards") or ()), home.say("cards_now"), still_cards(home))
 
 
 # ---------------------------------------------------------------- where the work waits
@@ -332,13 +372,20 @@ def wait_box(boxes: Sequence[str], home: Home) -> str:
 # ---------------------------------------------------------------- cards in progress
 
 
+def card_row(card: OpenCard, note: str, home: Home) -> str:
+    """Return a card with its state, its last change and a note."""
+    words = filter(None, (card.key, card.status, home.ago(card.updated), note))
+    return html.item(html.link(card.url, html.text(card.title)), " · ".join(words))
+
+
 def card_box(home: Home) -> str:
-    """Return the cards in progress, the last one that changed first. In a wide box they are side by side."""
-    cards: list[OpenCard] = sorted(home.records("cards") or (), key=lambda card: card.updated, reverse=True)
-    rows = [
-        html.item(html.link(card.url, html.text(card.title)), f"{card.key} · {card.status} · {home.ago(card.updated)}")
-        for card in cards[: parts.ROWS]
+    """Return the cards in progress. The ones with no trace are first, and then the last one that changed."""
+    quiet = cards_with_no_trace(home)
+    active = [card for card in reversed(oldest_first(home)) if card not in quiet]
+    rows = [card_row(card, home.say("no_trace"), home) for card in quiet] + [
+        card_row(card, "", home) for card in active
     ]
+    rows = rows[: parts.ROWS]
     return html.card(html.text(home.say("cards_now")), [html.grid(rows)] if rows else [], "purple")
 
 

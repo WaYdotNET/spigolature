@@ -33,9 +33,10 @@ def open_request(number=1, opened=3, updated=1, waits=None, **changes):
     )
 
 
-def open_card(person="Bob", updated=1):
-    """Build a card in progress."""
-    return OpenCard("SHOP-1", "The total", "In Progress", "https://example.com/c", person, days_ago(updated))
+def open_card(person="Bob", updated=1, key="SHOP-1", started=None):
+    """Build a card in progress. `started` is the number of days from its start, when the source tells it."""
+    start = None if started is None else days_ago(started)
+    return OpenCard(key, f"The work of {key}", "In Progress", "https://example.com/c", person, days_ago(updated), start)
 
 
 def open_session(title="write the page", ending="stopped", hours=5, number=1):
@@ -258,7 +259,7 @@ def test_the_waits_are_one_box_in_the_place_of_the_first_kind():
     page = render(["sessions", "cards", "changes"], records)
 
     assert page.count("Dove è fermo il lavoro") == 1
-    assert page.index("write the page") < page.index("title 1") < page.index("The total")
+    assert page.index("write the page") < page.index("title 1") < page.index("The work of SHOP-1")
 
 
 def test_an_empty_home_has_no_empty_box():
@@ -284,6 +285,72 @@ def test_the_last_day_is_the_last_one_with_work():
 
     assert "venerdì 6</a> · per lo stand-up" in page
     assert "<p>1 commit · 1 PR unita · 1 sessione AI</p>" in page
+
+
+def work_days_ago(number, subject="add a page"):
+    """Build a day of the past with one commit."""
+    date = DATE - dt.timedelta(days=number)
+    return Day(date, commits=(make_commit(subject=subject, date=date),))
+
+
+NO_TRACE = "<small>1 senza tracce di lavoro in 14 giorni</small>"
+
+
+def test_a_card_that_no_text_names_has_no_trace():
+    page = render(["cards"], {"cards": [open_card()]}, work_days_ago(1))
+
+    assert f"<b>1</b><span>Card in corso</span>{NO_TRACE}" in page
+    assert "<small>SHOP-1 · In Progress · 1 g · senza tracce</small>" in page
+
+
+@pytest.mark.parametrize(
+    "day",
+    [
+        work_days_ago(0, "SHOP-1 fix"),
+        work_days_ago(13, "fix(SHOP-1): the total"),
+        Day(YESTERDAY, requests=(make_request(1, "reviewed", title="SHOP-1 fix"),)),
+        Day(YESTERDAY, sessions=(make_session("SHOP-1 fix"),)),
+    ],
+    ids=["commit", "the first of the days", "request", "session"],
+)
+def test_a_text_of_the_last_days_with_the_key_is_a_trace(day):
+    assert "senza tracce" not in render(["cards"], {"cards": [open_card()]}, day)
+
+
+@pytest.mark.parametrize(
+    "day", [work_days_ago(14, "SHOP-1 fix"), work_days_ago(1, "SHOP-12 fix")], ids=["too old", "a longer key"]
+)
+def test_what_is_not_a_trace(day):
+    assert NO_TRACE in render(["cards"], {"cards": [open_card()]}, day)
+
+
+def test_an_open_request_with_the_key_is_a_trace():
+    records = {"cards": [open_card()], "open": [open_request(1, updated=60, title="SHOP-1: the total")]}
+
+    assert "senza tracce" not in render(["cards"], records)
+
+
+@pytest.mark.parametrize(("started", "is_counted"), [(13, False), (14, True), (None, True)])
+def test_a_new_card_can_have_no_trace(started, is_counted):
+    page = render(["cards"], {"cards": [open_card(started=started)]}, work_days_ago(1))
+
+    assert (NO_TRACE in page) is is_counted
+
+
+def test_the_cards_with_no_trace_come_first_and_the_oldest_change_before():
+    found = [open_card(key=f"SHOP-{number}", updated=age) for number, age in ((1, 1), (2, 3), (3, 2), (4, 9))]
+
+    page = render(["cards"], {"cards": found}, work_days_ago(1, "SHOP-1 and SHOP-2"))
+
+    keys = ["SHOP-4 ·", "SHOP-3 ·", "SHOP-1 ·", "SHOP-2 ·"]
+    assert sorted(keys, key=page.index) == keys
+
+
+def test_with_no_source_of_traces_the_cards_keep_the_date_of_their_last_change():
+    page = render(["cards"], {"cards": [open_card(updated=15), open_card(key="SHOP-2", updated=2)]})
+
+    assert "<small>1 ferme da oltre 14 giorni</small>" in page
+    assert "senza tracce" not in page
 
 
 def test_the_team_shows_the_cards_of_each_person():
