@@ -7,7 +7,7 @@ All notable changes to this project are in this file. The versions follow [Seman
 - "PRs with no news" on the home opens a search of GitHub, with the oldest first. Before, there was only a number.
 - The review of a quarter or of a year sees all the work. Before, each list stopped after 150 lines in the order of the name, so complete repositories and projects were missing, and the model did not know it. Now it gets the counts of everything, and the repositories and the projects share the 150 titles.
 - The model also knows how many documents are closed. Before, it got only the open ones and could say that none was closed.
-- The reviews that you have stay as they are. The ones of the current quarter and year change on the next Monday.
+- The final reviews of the periods that ended stay as they are. The ones of the current quarter and year change on the next Monday, or when the period ends.
 
 ## [0.6.0] - 2026-12-30
 
