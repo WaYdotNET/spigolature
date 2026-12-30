@@ -8,7 +8,7 @@ from spigolature.days import Card, Commit, Day, Document, Request, Session, Usag
 from spigolature.errors import UserError
 from spigolature.files import write_changed
 
-VERSION = 1
+VERSION = 2
 KINDS = {
     "commits": Commit,
     "requests": Request,
@@ -17,7 +17,7 @@ KINDS = {
     "usage": Usage,
     "documents": Document,
 }
-TIMES = ("time", "opened", "merged", "updated", "since")
+TIMES = ("time", "opened", "merged", "updated", "since", "ready", "first_review")
 LISTS = ("did",)
 
 
@@ -48,9 +48,9 @@ def day_record(day: Day) -> dict:
 
 
 def read_day(path: Path, day: dt.date) -> Day:
-    """Read a data file. Another version can have other keys, so the version comes first."""
+    """Read a data file. A newer version can have other keys, so the version comes first."""
     data = json.loads(path.read_text(encoding="utf-8"))
-    if data["version"] != VERSION:
+    if data["version"] > VERSION:
         raise UserError("data_too_new", path=path)
     records = {name: tuple(read_record(kind, item) for item in data.get(name, ())) for name, kind in KINDS.items()}
     return Day(day, **records, done=tuple(data["done"]), failed=tuple(data["failed"]))

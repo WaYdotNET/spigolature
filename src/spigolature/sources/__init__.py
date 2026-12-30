@@ -54,7 +54,8 @@ class Source:
     """One source.
 
     `always` reads every day again, because the source is on this computer and is fast. `slow` stays out of a live run.
-    `live` has a function for each box of the home that shows what is open now.
+    `live` has a function for each box of the home that shows what is open now. `version` goes up when the source reads
+    more data than before: a day that was complete is not complete now, and the next scan that has it reads it again.
     """
 
     name: str
@@ -63,3 +64,9 @@ class Source:
     always: bool = False
     slow: bool = False
     live: dict[str, Callable[[Config], list]] = field(default_factory=dict)
+    version: int = 1
+
+    @property
+    def mark(self) -> str:
+        """Return what a complete day keeps about the source."""
+        return self.name if self.version == 1 else f"{self.name}:{self.version}"

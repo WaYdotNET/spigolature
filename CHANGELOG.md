@@ -4,6 +4,11 @@ All notable changes to this project are in this file. The versions follow [Seman
 
 ## [Unreleased]
 
+- The time to merge has two parts on the home: the wait for the first review of another person, and the time from that review to the merge. They count only the merged PRs of GitHub with a review, and they say how many these are. With no review at all, the home keeps the time from open to merge. The report and the boards of the periods do not change.
+- After the upgrade, a scan reads the last 7 days of GitHub again, one time. To have the numbers of the weeks before, run `spigolature backfill --from` with a date of about two months ago.
+- The version before this one cannot read the new day files, and it says so. The new version reads the old files.
+- A period with nothing to measure has a dash in the small columns, and not a zero.
+
 ## [0.4.0] - 2026-12-30
 
 - The home shows where the work waits: what is your turn, what is the turn of others, and from when. One box takes the place of the bar of the open PRs and of the lists of sessions, reviews, PRs to merge and PRs to repair. The config does not change.

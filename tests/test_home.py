@@ -5,7 +5,7 @@ import json
 
 import pytest
 from conftest import NOW
-from factories import DATE, ITALIAN, make_commit, make_context, make_request, make_session, make_usage
+from factories import DATE, ITALIAN, make_commit, make_context, make_request, make_reviewed, make_session, make_usage
 
 from spigolature import live
 from spigolature.boards import home
@@ -282,6 +282,37 @@ def test_the_trends_compare_the_last_seven_days_with_the_weeks_before():
     ]
 
     assert '<b>4</b><span>PR unite</span><small class="good">↑ di solito 1</small>' in render(["trends"], None, *days)
+
+
+def test_the_home_shows_the_two_parts_of_the_time_to_merge():
+    now = Day(YESTERDAY, requests=(make_reviewed(1, wait=6, after=1), make_request(2, "merged")))
+    before = Day(YESTERDAY - dt.timedelta(days=7), requests=(make_reviewed(3, wait=3, after=2),))
+
+    page = render(["trends"], None, now, before)
+
+    wait = '<b>6 h</b><span>alla prima review</span><small class="bad">↑ di solito 3 h</small>'
+    after = '<b>1 h</b><span>da review a merge</span><small class="good">↓ di solito 2 h</small>'
+    assert f"{wait}<small>1 di 2 PR</small>" in page
+    assert f"{after}<small>1 di 2 PR</small>" in page
+    assert "da apertura a merge" not in page
+
+
+def test_a_week_with_no_review_has_no_value_and_does_not_change_the_usual_one():
+    now = Day(YESTERDAY, requests=(make_reviewed(1, wait=4, after=1),))
+    no_review = Day(YESTERDAY - dt.timedelta(days=7), requests=(make_request(2, "merged"),))
+    before = Day(YESTERDAY - dt.timedelta(days=14), requests=(make_reviewed(3, wait=2, after=1),))
+
+    page = render(["trends"], None, now, no_review, before)
+
+    assert 'alla prima review</span><small class="bad">↑ di solito 2 h</small>' in page
+    assert '<i style="height:3%" title="–"></i>' in page
+
+
+def test_with_no_review_at_all_the_home_keeps_the_time_to_merge():
+    page = render(["trends"], None, Day(YESTERDAY, requests=(make_request(1, "merged"),)))
+
+    assert "da apertura a merge" in page
+    assert "alla prima review" not in page
 
 
 def test_the_ranking_compares_the_last_thirty_days_with_the_thirty_before():

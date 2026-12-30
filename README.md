@@ -22,7 +22,7 @@ Your day is already written: in the commits, in the pull requests, in the cards,
 
 - **A home** that shows where the work waits: what is your turn, what is the turn of others, and from when. It has the sessions of the agents, the reviews to do, and the pull requests to merge or to repair.
 - **A board for each day**, ready for the stand-up, and one for each week, month, quarter and year.
-- **Trends with a meaning.** Each number has its usual value next to it, and a color only when the change is good or bad.
+- **Trends with a meaning.** Each number has its usual value next to it, and a color only when the change is good or bad. The time to merge has two parts: the wait for the first review, and what comes after it.
 - **A report on one screen**: the last three years side by side, how the numbers move, what works and what to watch. There is one for your work, one for your personal projects and one for everything.
 - **The use of the coding agents**: a ranking of the tools, the models and the projects by tokens, and the cost by project, account and model, at list price.
 - **Your notes stay yours.** The boards are in their own folder, and you show one with a line: `![[Spigolature/boards/home]]`.

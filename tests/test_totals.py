@@ -1,9 +1,10 @@
 """The sums of the periods, with values worked out by hand."""
 
 import datetime as dt
+from dataclasses import replace
 
 import pytest
-from factories import DATE, make_commit, make_request, make_session, make_usage
+from factories import DATE, make_commit, make_request, make_reviewed, make_session, make_usage
 
 from spigolature import periods
 from spigolature.days import Card, Day
@@ -39,6 +40,35 @@ def test_one_merge_in_four_goes_over_the_slow_time():
     totals = add([Day(DATE, requests=requests)])
 
     assert (totals.merge_hours, totals.slow_merge_hours) == (3.0, 4.0)
+
+
+def test_the_time_to_merge_has_two_parts_for_the_requests_with_a_review():
+    reviewed = (
+        make_reviewed(1, wait=1, after=6),
+        make_reviewed(2, wait=3, after=2),
+        make_reviewed(3, wait=20, after=4),
+    )
+
+    totals = add([Day(DATE, requests=(*reviewed, make_request(4, "merged"), make_request(5, "opened")))])
+
+    assert (totals.review_wait_hours, totals.after_review_hours) == (3.0, 4.0)
+    assert [request.number for request in totals.reviewed_merges] == [1, 2, 3]
+
+
+def test_an_old_file_of_the_merge_does_not_delete_the_times_of_the_review():
+    known = make_reviewed(1, wait=3, after=2)
+    opening = Day(DATE, requests=(replace(known, did=("opened",)),))
+    old_merge = Day(NEXT, requests=(replace(known, ready=None, first_review=None),))
+
+    totals = add([opening, old_merge])
+
+    assert (totals.review_wait_hours, totals.after_review_hours) == (3.0, 2.0)
+
+
+def test_a_week_with_no_review_has_no_parts():
+    totals = add([Day(DATE, requests=(make_request(1, "merged"),))])
+
+    assert (totals.review_wait_hours, totals.after_review_hours) == (None, None)
 
 
 def test_a_week_with_no_merge_has_no_time_and_no_cost_for_a_merge():

@@ -3,6 +3,7 @@
 import datetime as dt
 import random
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 from pathlib import Path
 
 from spigolature import live, obsidian, scan, store, texts
@@ -65,7 +66,15 @@ class Maker:
         repo, merged = self.chance.choice(REPOS), self.moment(day)
         opened = merged - dt.timedelta(hours=self.chance.randrange(2, 60))
         url = f"https://example.com/{repo}/pull/{self.number}"
-        return Request(repo, self.number, self.subject(), url, opened, merged if "merged" in did else None, did)
+        request = Request(repo, self.number, self.subject(), url, opened, merged, did)
+        return self.reviewed(request) if "merged" in did else replace(request, merged=None)
+
+    def reviewed(self, request: Request) -> Request:
+        """Return a merged pull request, most of the times with a first review."""
+        if self.chance.random() < 0.3:
+            return request
+        wait = (request.merged - request.opened) * self.chance.uniform(0.4, 0.95)
+        return replace(request, ready=request.opened, first_review=request.opened + wait)
 
     def card(self, state: str = "") -> Card:
         """Return a card."""

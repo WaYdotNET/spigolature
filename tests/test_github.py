@@ -2,6 +2,7 @@
 
 import datetime as dt
 import json
+import re
 
 import pytest
 from conftest import NOW
@@ -11,8 +12,8 @@ from spigolature import config, scan
 TODAY = dt.datetime.fromisoformat(NOW)
 
 
-def node(number, created, merged=None, title="add a page", reviews=()):
-    """Build a pull request as GitHub gives it."""
+def node(number, created, merged=None, title="add a page", reviews=(), full_reviews=(), ready=()):
+    """Build a pull request as GitHub gives it. `full_reviews` have an author, and `ready` the ends of the draft."""
     return {
         "number": number,
         "title": title,
@@ -20,8 +21,14 @@ def node(number, created, merged=None, title="add a page", reviews=()):
         "createdAt": created,
         "mergedAt": merged,
         "repository": {"nameWithOwner": "team/shop"},
-        "reviews": {"nodes": [{"submittedAt": time} for time in reviews]},
+        "reviews": {"nodes": [*full_reviews, *({"submittedAt": time} for time in reviews)]},
+        "timelineItems": {"nodes": [{"createdAt": time} for time in ready]},
     }
+
+
+def review(time, kind="User", own=False):
+    """Build a review of an own pull request."""
+    return {"submittedAt": time, "viewerDidAuthor": own, "author": {"__typename": kind}}
 
 
 @pytest.fixture
@@ -45,6 +52,11 @@ def backfill(config_file):
     )
 
 
+def scans_from(github):
+    """Return the first moment of each search of the own requests of the last days."""
+    return re.findall(r"search=is:pr author:@me updated:>=(\S+)", "\n".join(github.calls()))
+
+
 def did(record):
     """Return the actions of each request of a day."""
     return {request["number"]: request["did"] for request in record["requests"]}
@@ -64,6 +76,8 @@ def test_the_data_of_a_request(run, github, saved):
             "opened": "2026-03-09T23:30:00+01:00",
             "merged": "2026-03-10T09:00:00+01:00",
             "did": ["opened"],
+            "ready": None,
+            "first_review": None,
         }
     ]
     assert did(saved("2026-03-10")) == {7: ["merged"]}
@@ -143,7 +157,7 @@ def test_a_failure_does_not_touch_a_day_that_github_already_answered_after_its_e
 
     run()
 
-    assert (saved("2026-03-09")["done"], saved("2026-03-09")["failed"]) == (["git", "github"], [])
+    assert (saved("2026-03-09")["done"], saved("2026-03-09")["failed"]) == (["git", "github", "github:2"], [])
     assert (saved("2026-03-10")["done"], saved("2026-03-10")["failed"]) == ([], ["github"])
 
 
@@ -216,3 +230,81 @@ def test_a_second_backfill_asks_nothing(backfill, github):
     backfill("2026-02-27")
 
     assert len(github.calls()) == before
+
+
+# ---------------------------------------------------------------- the first review
+
+OPENED, MERGED = "2026-03-10T08:00:00Z", "2026-03-10T16:00:00Z"
+AT_TEN, AT_NOON = "2026-03-10T10:00:00Z", "2026-03-10T12:00:00Z"
+
+
+@pytest.mark.parametrize(
+    ("changes", "ready", "first"),
+    [
+        ({"full_reviews": [review(AT_NOON), review(AT_TEN)]}, "09:00", "11:00"),
+        ({"full_reviews": [review(AT_TEN, own=True), review(AT_TEN, kind="Bot"), review(AT_NOON)]}, "09:00", "13:00"),
+        ({"full_reviews": [review(None), {**review(AT_TEN), "author": None}, review(AT_NOON)]}, "09:00", "13:00"),
+        ({"full_reviews": [review(AT_NOON)], "ready": ["2026-03-10T09:00:00Z", AT_TEN, MERGED]}, "11:00", "13:00"),
+    ],
+    ids=["the first of two", "not of the author or of a bot", "not sent, or with no author", "after the draft"],
+)
+def test_the_first_review_of_a_merged_request(run, github, saved, changes, ready, first):
+    github.answer("own", [node(1, OPENED, MERGED, **changes)])
+
+    run()
+
+    request = saved()["requests"][0]
+    assert request["ready"] == f"2026-03-10T{ready}:00+01:00"
+    assert request["first_review"] == f"2026-03-10T{first}:00+01:00"
+
+
+@pytest.mark.parametrize("reviews", [[], [review("2026-03-10T16:30:00Z")]], ids=["no review", "after the merge"])
+def test_a_request_that_did_not_wait_for_a_review_has_no_times(run, github, saved, reviews):
+    github.answer("own", [node(1, OPENED, MERGED, full_reviews=reviews)])
+
+    run()
+
+    assert (saved()["requests"][0]["ready"], saved()["requests"][0]["first_review"]) == (None, None)
+
+
+def test_the_review_of_a_bot_is_the_first_one_when_the_config_counts_it(config_file, github, saved):
+    github.answer("own", [node(1, OPENED, MERGED, full_reviews=[review(AT_TEN, kind="Bot")])])
+    settings = config_file(after="[github]\nenabled = true\nbots_count_as_review = true")
+
+    scan.run(config.load(settings), TODAY)
+
+    assert saved()["requests"][0]["first_review"] == "2026-03-10T11:00:00+01:00"
+
+
+@pytest.fixture
+def old_day(run, vault):
+    """Save a complete day as the version 0.4.0 did, with one request. Return its date."""
+    run()
+    request = {"repo": "team/shop", "number": 1, "title": "old", "url": "u", "opened": OPENED, "merged": None}
+    old = {"version": 1, "date": "2026-03-05", "done": ["git", "github"], "failed": []}
+    kinds = dict.fromkeys(("commits", "cards", "sessions", "usage", "documents"), [])
+    path = vault / "Spigolature/data/2026/2026-03-05.json"
+    path.write_text(json.dumps({**old, **kinds, "requests": [{**request, "did": ["opened"]}]}))
+    return "2026-03-05"
+
+
+def test_a_complete_day_of_the_version_before_is_read_one_time_again(old_day, run, github):
+    run()
+    run()
+
+    assert scans_from(github)[1:] == ["2026-03-05T00:00:00+01:00", "2026-03-10T00:00:00+01:00"]
+
+
+def test_a_request_of_the_version_before_stays(old_day, run, saved):
+    run()
+
+    assert did(saved(old_day)) == {1: ["opened"]}
+
+
+def test_a_complete_day_has_no_missing_data_when_the_second_reading_fails(old_day, run, github, saved):
+    github.fail("own", "no network")
+
+    report = run()
+
+    assert report.warnings == [("source_failed", {"source": "github", "reason": "no network"})]
+    assert (saved(old_day)["done"], saved(old_day)["failed"]) == (["git", "github"], [])

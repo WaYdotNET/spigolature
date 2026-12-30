@@ -83,18 +83,23 @@ def with_answer(day: Day, source: Source, answer: Answer, today: dt.date) -> Day
     """Add an answer to a day, and mark the source as done when the day is over."""
     for kind, records in answer.records.items():
         day = add_records(day, kind, [record for date, record in records if date == day.date])
-    done = {*day.done, source.name} if day.date < today else {*day.done}
+    done = {*day.done, source.name, source.mark} if day.date < today else {*day.done}
     return replace(day, done=tuple(sorted(done)), failed=tuple(name for name in day.failed if name != source.name))
 
 
 def with_failure(day: Day, source: Source) -> Day:
-    """Mark a source that did not answer. The saved data stays."""
+    """Mark a source that did not answer. The saved data stays.
+
+    A day that an older version of the source completed has all its data, so nothing is missing there.
+    """
+    if source.name in day.done:
+        return day
     return replace(day, failed=tuple(sorted({*day.failed, source.name})))
 
 
 def pending(source: Source, days: Iterable[Day]) -> list[Day]:
     """Return the days that a source must read. A day that is done gets no request."""
-    return [day for day in days if source.always or source.name not in day.done]
+    return [day for day in days if source.always or source.mark not in day.done]
 
 
 def failure(source: str, error: SourceError) -> Warning:

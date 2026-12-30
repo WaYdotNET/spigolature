@@ -39,7 +39,10 @@ class Commit:
 
 @dataclass(frozen=True)
 class Request:
-    """One change request: a pull request, or a merge request. `did` is what the user did with it on the day."""
+    """One change request: a pull request, or a merge request. `did` is what the user did with it on the day.
+
+    `ready` and `first_review` are the two ends of the wait for a review. Only an own request with a review has them.
+    """
 
     repo: str
     number: int
@@ -48,6 +51,8 @@ class Request:
     opened: dt.datetime | None
     merged: dt.datetime | None
     did: tuple[str, ...]
+    ready: dt.datetime | None = None
+    first_review: dt.datetime | None = None
 
     @property
     def key(self) -> tuple[str, int]:
@@ -116,8 +121,8 @@ class Document:
 class Day:
     """Everything that the scans know about a day.
 
-    `done` has the sources that answered after the end of the day, so nothing can be missing. `failed` has the sources
-    that did not answer to the last scan, and that are not done.
+    `done` has the marks of the sources that answered after the end of the day, so nothing can be missing. `failed` has
+    the sources that did not answer to the last scan, and that are not done.
     """
 
     date: dt.date
@@ -169,12 +174,18 @@ def merge_commits(saved: Sequence[Commit], scanned: Sequence[Commit]) -> tuple[C
     return tuple(sorted(without_repeats([*new, *old]), key=attrgetter("copy_key")))
 
 
+def merge_request(old: Request, new: Request) -> Request:
+    """Return the new data of a request with the old actions. An old day file has no times of the review."""
+    source = new if new.first_review else old
+    did = tuple(sorted({*old.did, *new.did}))
+    return replace(new, did=did, ready=source.ready, first_review=source.first_review)
+
+
 def merge_requests(saved: Sequence[Request], scanned: Sequence[Request]) -> tuple[Request, ...]:
     """Add the new requests. The new answer has the current title, and the saved actions stay."""
     requests = {request.key: request for request in saved}
     for new in scanned:
-        old = requests.get(new.key, new)
-        requests[new.key] = replace(new, did=tuple(sorted({*old.did, *new.did})))
+        requests[new.key] = merge_request(requests.get(new.key, new), new)
     return tuple(requests[key] for key in sorted(requests))
 
 

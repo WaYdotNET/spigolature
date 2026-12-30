@@ -248,7 +248,14 @@ def test_forget_deletes_only_the_data_of_one_source(user, config_file, vault):
 
     gitlab = make_request(2, "opened", repo="team/lab/-/merge_requests/x")
     cards = (Card("A-1", url="https://x.atlassian.net/A-1"), Card("B-1", url="https://linear.app/x/B-1"))
-    day = Day(DATE, (make_commit(),), (make_request(1, "opened"), gitlab), cards, (make_session(),), done=("github",))
+    day = Day(
+        DATE,
+        (make_commit(),),
+        (make_request(1, "opened"), gitlab),
+        cards,
+        (make_session(),),
+        done=("github", "github:2"),
+    )
     store.save(vault / "Spigolature", day)
     user(texts=["sì", "sì"])
 

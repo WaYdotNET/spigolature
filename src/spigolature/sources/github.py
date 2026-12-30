@@ -6,6 +6,7 @@ import subprocess
 import time
 from collections import defaultdict
 from collections.abc import Callable, Iterable, Iterator
+from dataclasses import replace
 
 from spigolature import live
 from spigolature.config import Config
@@ -18,6 +19,11 @@ FREE_CALLS = 25
 PAUSE = 2.1
 FIELDS = "number title url createdAt mergedAt repository { nameWithOwner }"
 REVIEWS = " reviews(last: 50, author: %s) { nodes { submittedAt } }"
+OWN_FIELDS = (
+    f"{FIELDS} reviews(first: 30) {{ nodes {{ submittedAt viewerDidAuthor author {{ __typename }} }} }}"
+    " timelineItems(first: 20, itemTypes: [READY_FOR_REVIEW_EVENT]) { nodes {"
+    " ... on ReadyForReviewEvent { createdAt } } }"
+)
 # With more than 25 requests and their reviews, GitHub goes over its resource limit and gives only a part of the data.
 SEARCH = """query($search: String!, $after: String) {
   viewer { login }
@@ -99,11 +105,46 @@ def read_request(node: dict, did: set[str], scope: Scope) -> Request:
     )
 
 
-def read_pages(answers: Iterable[dict], events: Events, scope: Scope) -> Iterator[tuple[dt.date, Request]]:
-    """Return the requests of some pages, one time for each day."""
-    for data in answers:
-        for node in data["search"]["nodes"]:
-            yield from by_day(node, events, scope)
+def is_counted(review: dict, bots_count: bool) -> bool:
+    """Tell if a review is of a person, or of a bot that counts. The author of a deleted account has no data."""
+    return bots_count or (review["author"] or {}).get("__typename") == "User"
+
+
+# The times of GitHub are all in UTC and in the same format, so their text has their order.
+def first_review(node: dict, bots_count: bool) -> str:
+    """Return the time of the first review of another person, or an empty text when the merge did not wait for one."""
+    others = (review for review in node["reviews"]["nodes"] if not review["viewerDidAuthor"])
+    times = (review["submittedAt"] for review in others if is_counted(review, bots_count))
+    first = min(filter(None, times), default="")
+    return "" if node["mergedAt"] and first > node["mergedAt"] else first
+
+
+def review_times(node: dict, scope: Scope) -> dict[str, dt.datetime]:
+    """Return the two ends of the wait for the first review: the end of the draft or the opening, and the review."""
+    first = first_review(node, scope.config.bots_count_as_review)
+    if not first:
+        return {}
+    ends = (event["createdAt"] for event in node["timelineItems"]["nodes"])
+    ready = max((end for end in ends if end <= first), default=node["createdAt"])
+    return {"ready": scope.local(ready), "first_review": scope.local(first)}
+
+
+def nodes_of(answers: Iterable[dict]) -> Iterator[dict]:
+    """Return the requests of some pages."""
+    return (node for data in answers for node in data["search"]["nodes"])
+
+
+def own_requests(answers: Iterable[dict], scope: Scope) -> Iterator[tuple[dt.date, Request]]:
+    """Return the own requests of some pages, one time for each day."""
+    for node in nodes_of(answers):
+        times = review_times(node, scope)
+        yield from ((date, replace(request, **times)) for date, request in by_day(node, own_events, scope))
+
+
+def reviewed_requests(answers: Iterable[dict], scope: Scope) -> Iterator[tuple[dt.date, Request]]:
+    """Return the requests of others in some pages, one time for each day with a review of the user."""
+    for node in nodes_of(answers):
+        yield from by_day(node, review_events, scope)
 
 
 def searches(scope: Scope) -> tuple[list[str], list[str]]:
@@ -123,11 +164,11 @@ def searches(scope: Scope) -> tuple[list[str], list[str]]:
 def collect(scope: Scope) -> Answer:
     """Read the requests that the user opened, merged and reviewed."""
     own_searches, review_searches = searches(scope)
-    own = [page for search in own_searches for page in pages(search, FIELDS)]
+    own = [page for search in own_searches for page in pages(search, OWN_FIELDS)]
     # The filter of the reviews needs the name of the user, which comes with each answer.
     fields = FIELDS + REVIEWS % json.dumps(own[0]["viewer"]["login"])
     reviewed = (page for search in review_searches for page in pages(search, fields))
-    found = [*read_pages(own, own_events, scope), *read_pages(reviewed, review_events, scope)]
+    found = [*own_requests(own, scope), *reviewed_requests(reviewed, scope)]
     return Answer({"requests": found})
 
 
@@ -176,11 +217,10 @@ def approvals(node: dict, bots_count: bool) -> list[str]:
     return [
         review["submittedAt"]
         for review in node["latestOpinionatedReviews"]["nodes"]
-        if review["state"] == "APPROVED" and (bots_count or (review["author"] or {}).get("__typename") == "User")
+        if review["state"] == "APPROVED" and is_counted(review, bots_count)
     ]
 
 
-# The times of GitHub are all in UTC and in the same format, so their text has their order.
 def refused_at(node: dict) -> str:
     """Return the time of the last review that asks for changes."""
     reviews = node["latestOpinionatedReviews"]["nodes"]
@@ -268,4 +308,6 @@ def to_review(_config: Config) -> list[live.OpenRequest]:
     return [open_request(node, direct.get(node["url"], ""), for_team=node["url"] not in direct) for node in every]
 
 
-SOURCE = Source("github", lambda config: config.github, collect, live={"open": own_open, "reviews": to_review})
+SOURCE = Source(
+    "github", lambda config: config.github, collect, live={"open": own_open, "reviews": to_review}, version=2
+)
