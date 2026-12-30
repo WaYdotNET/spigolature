@@ -273,6 +273,7 @@ doctor_problems = "qualcosa non va: guarda le righe con ✗."
 
 help_command = "Cruscotti di lavoro per Obsidian, dalle tracce che il lavoro lascia già."
 help_metavar = "COMANDO"
+help_version = "mostra la versione"
 help_run = "legge gli ultimi 7 giorni e scrive le pagine che cambiano"
 help_live = "legge solo le fonti veloci, e niente se i dati sono recenti"
 help_force = "legge anche se i dati sono recenti"

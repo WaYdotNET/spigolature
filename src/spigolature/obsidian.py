@@ -12,7 +12,7 @@ from spigolature import periods
 from spigolature.files import write_changed
 
 STYLE = "spigolature"
-COMMENT = re.compile(r"/\*.*?\*/\n?", re.DOTALL)
+COMMENT = re.compile(r" */\*.*?\*/\n?", re.DOTALL)
 # The styles of the versions from 0.1.0 to 0.2.1, which have no mark.
 STYLES_WITH_NO_MARK = {
     "ef15e8f65b586facd5cb3c62ca3dc1f6dd59fae43a7311875863edb133a4df6d",

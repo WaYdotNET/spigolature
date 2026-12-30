@@ -273,6 +273,7 @@ doctor_problems = "something is wrong: read the lines with ✗."
 
 help_command = "Work dashboards for Obsidian, from the traces that the work already leaves."
 help_metavar = "COMMAND"
+help_version = "show the version"
 help_run = "read the last 7 days and write the pages that change"
 help_live = "read only the fast sources, and nothing when the data is new"
 help_force = "read also when the data is new"

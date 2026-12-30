@@ -1,0 +1,34 @@
+name: Something is wrong
+description: A page, a scan or a command does not do what the README says
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This page is public. Before you paste a text or a screenshot, remove the names of your company, your repositories, your cards and your folders.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens, and what you expect
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The output of `spigolature --version`
+      placeholder: spigolature 1.2.3
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: The output of `spigolature doctor`
+      description: It has the paths of your folders. Remove the private names first.
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: System and version of Obsidian
+      placeholder: macOS 26, Obsidian 1.12

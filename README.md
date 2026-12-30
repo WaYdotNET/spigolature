@@ -177,6 +177,7 @@ daily = "08:30"
 ## Your data
 
 - Everything is in your vault, in the folder `Spigolature`: one JSON file for each day in `data`, and the pages in `boards`. You can delete `boards` at any time: `spigolature render` writes it again with no network.
+- [The day file](https://github.com/WaYdotNET/spigolature/blob/main/docs/data.md) describes the JSON, if you want to read it with another tool.
 - A commit, a card or a session that a scan saw stays, also when the branch goes away or the agent deletes its old sessions.
 - When a service does not answer, the page says it and shows the last good data. An error never looks like a zero.
 - The network calls go only to the sources that are on and, if you turn it on, to the command of `[review]`. There is no telemetry.
@@ -210,6 +211,25 @@ Each choice follows the same rules:
 | `apply`, `status` | the timers and the hooks |
 | `doctor` | check that everything works |
 | `demo FOLDER` | a vault with false data |
+
+## Remove it
+
+Do these steps in this order. The timers and the hooks call the program, so they go first.
+
+1. In `~/.config/spigolature/config.toml`, set `daily = "off"`, `interval = "off"` and `hooks = []` below `[refresh]`. Then run `spigolature apply`.
+2. In Obsidian, open **Settings → Appearance → CSS snippets** and turn off `spigolature`. Then delete `.obsidian/snippets/spigolature.css` in your vault.
+3. Delete the config and the cache:
+
+   ```sh
+   rm -r ~/.config/spigolature
+   rm -r ~/Library/Caches/spigolature   # macOS
+   rm -r ~/.cache/spigolature           # Linux
+   ```
+
+4. If you saved a token, delete it: `security delete-generic-password -s spigolature-jira` on macOS, `secret-tool clear service spigolature-jira` on Linux.
+5. Remove the program: `uv tool uninstall spigolature`.
+
+Your data stays in the vault, in the folder `Spigolature`, until you delete it. The links and the properties in your notes also stay.
 
 ## Development
 

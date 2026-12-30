@@ -10,6 +10,8 @@ All notable changes to this project are in this file. The versions follow [Seman
 - The number of the merged PRs has a note with the opened ones of the same days, for example "91 opened". The open work grows when they are more.
 - `approval_checks` in `[github]` has the names of the checks that stay red until a person approves. A PR that has only these red checks waits for a review, and it is not something to repair.
 - A bar of the waits is full at 30 days. Before, one very old PR made all the other bars too short to see.
+- `spigolature --version` prints the version.
+- The README tells how to remove the program, and `docs/data.md` describes the day files.
 - The pages are lighter. The squares of the year map have a hint and no link, so the home is much smaller. To open a past day, use the calendar of Obsidian.
 - The board of a month has no lists of PRs and documents. They are in its weeks, which the board links.
 - The style in the vault has no comments. The package keeps them.
