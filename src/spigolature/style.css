@@ -329,16 +329,19 @@
   --gap: 28px;
   gap: 12px;
 }
-@container (max-width: 1229px) {
+@container (width < 80em) {
   .spigo .turns .cards {
     grid-template-columns: repeat(auto-fill, minmax(min(100%, max(240px, 34%)), 1fr));
   }
 }
-@container (min-width: 1230px) {
+@container (width >= 80em) {
   .spigo .turns {
     display: grid;
     grid: auto / auto-flow 1fr;
     gap: 28px;
+  }
+  .spigo .turns .cards {
+    grid: auto / auto-flow minmax(0, 1fr);
   }
 }
 .spigo h4 {
@@ -360,7 +363,7 @@
   padding: 6px 0;
   border-top: 1px solid var(--line);
 }
-.spigo :is(.item, .row, .wait) > :is(a, span) {
+.spigo :is(.item, .row, .wait) > :is(a, span, small[title]) {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -446,7 +449,7 @@
   grid-auto-columns: 11px;
   gap: 3px;
 }
-.spigo .year :is(a, i) {
+.spigo .year i {
   border-radius: 3px;
   background: color-mix(in srgb, var(--interactive-accent) var(--strength, 0%), var(--line));
 }

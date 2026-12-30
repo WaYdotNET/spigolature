@@ -35,6 +35,13 @@ def test_a_week_that_is_not_complete_says_it_and_has_no_judgment():
     assert "<b>1</b><span>PR unite</span><small>di solito 3</small>" in page
 
 
+@pytest.mark.parametrize("kind", ["weekly", "monthly", "quarterly", "yearly"])
+def test_a_period_says_how_many_requests_were_opened(kind):
+    found = (make_request(1, "opened", "merged"), make_request(2, "opened"))
+
+    assert "<span>PR unite</span><small>2 aperte</small>" in render(kind, Day(DATE, requests=found))
+
+
 def test_the_parts_of_a_month_are_its_weeks():
     page = render("monthly", week_day(0), week_day(1))
 
@@ -51,9 +58,9 @@ def test_the_links_to_the_periods_with_work_on_the_two_sides():
 
 @pytest.mark.parametrize(
     ("kind", "lists"),
-    [("weekly", (True, True)), ("monthly", (True, False)), ("quarterly", (False, False)), ("yearly", (False, False))],
+    [("weekly", (True, True)), ("monthly", (False, False)), ("quarterly", (False, False)), ("yearly", (False, False))],
 )
-def test_only_the_short_periods_have_the_lists(kind, lists):
+def test_only_the_week_has_the_lists(kind, lists):
     page = render(kind, week_day(0, 1, cards=(Card("SHOP-1"),)))
 
     assert ("[!spigo-requests]- PR (1)" in page, "[!spigo-cards]- Card (1)" in page) == lists

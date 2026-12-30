@@ -149,19 +149,26 @@ def open_request(maker: Maker, days: int, **state: object) -> live.OpenRequest:
 OWN = (
     (1, {"approved": True}),
     (2, {"approved": True}),
-    (1, {"problem": live.CHECKS}),
+    (1, {"problem": live.CHECKS, "red": ("ci/unit-test", "ci/lint")}),
     (3, {"problem": live.CONFLICT, "since": None}),
     (2, {}),
+    (1, {"nobody_asked": True}),
+    (6, {"nobody_asked": True}),
     (4, {"draft": True}),
     (45, {}),
 )
 
 
+def open_card(maker: Maker, days: int) -> live.OpenCard:
+    """Return a card in progress that started some days ago."""
+    person = maker.chance.choice((*PEOPLE, ""))
+    changed, started = (maker.moment(maker.today - ONE_DAY * ago) for ago in (2, days))
+    return live.OpenCard(*vars(maker.card("In Progress")).values(), person, changed, started)
+
+
 def open_cards(maker: Maker, number: int) -> list[live.OpenCard]:
-    """Return the cards in progress of a team."""
-    people = (maker.chance.choice((*PEOPLE, "")) for _ in range(number))
-    changed = maker.moment(maker.today - ONE_DAY * 2)
-    return [live.OpenCard(*vars(maker.card("In Progress")).values(), person, changed) for person in people]
+    """Return the cards in progress of a team. The first one started long ago, and nobody works on it."""
+    return [open_card(maker, 30), *(open_card(maker, 5) for _ in range(number - 1))]
 
 
 # Each session that waits for the user, with the hours from its last message.

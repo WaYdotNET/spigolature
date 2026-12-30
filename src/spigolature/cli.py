@@ -5,6 +5,7 @@ import datetime as dt
 import subprocess
 import sys
 from collections.abc import Callable, Sequence
+from importlib.metadata import version
 from pathlib import Path
 
 from spigolature import config, demo, doctor, forget, scan, setup, state, terminal, texts
@@ -179,6 +180,9 @@ def arguments(argv: Sequence[str] | None) -> argparse.Namespace:
     """Read the command line."""
     words = words_for(config.DEFAULT_PATH)
     parser = argparse.ArgumentParser(prog="spigolature", description=words.say("help_command"))
+    parser.add_argument(
+        "--version", action="version", version=f"%(prog)s {version('spigolature')}", help=words.say("help_version")
+    )
     commands = parser.add_subparsers(dest="command", required=True, metavar=words.say("help_metavar"))
 
     def add(name: str, action: Callable) -> argparse.ArgumentParser:

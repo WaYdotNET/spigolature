@@ -2,10 +2,11 @@
 
 import datetime as dt
 import math
+import re
 import statistics
 from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import partial
 from itertools import groupby
 
@@ -13,9 +14,9 @@ from spigolature import live, periods
 from spigolature.boards import html, parts, ranking, trends
 from spigolature.boards.parts import Context
 from spigolature.boards.period import OPEN
-from spigolature.days import Document
+from spigolature.days import Document, keys_in, titles_of
 from spigolature.links import report as report_page
-from spigolature.live import BROKEN, ENDINGS, READY, STALE, WAITING, Live, OpenCard, OpenRequest, OpenSession
+from spigolature.live import ASK, BROKEN, ENDINGS, READY, STALE, WAITING, Live, OpenCard, OpenRequest, OpenSession
 from spigolature.periods import ONE_DAY, Period
 from spigolature.texts import Texts
 from spigolature.totals import Totals
@@ -25,6 +26,10 @@ WEEKS = 8
 AI_DAYS = 30
 PEOPLE = 8
 IN_PROGRESS = "in-progress"
+# The days of a full bar. One wait of two years must not make all the other bars invisible.
+FULL_BAR = 30
+# A slash that is not in parentheses.
+PATH_MARK = re.compile(r"/(?![^()]*\))")
 
 
 @dataclass(frozen=True)
@@ -159,12 +164,55 @@ def change_numbers(home: Home) -> str:
     )
 
 
+def can_trace(home: Home) -> bool:
+    """Tell if a source gives texts that can name a card."""
+    days = home.context.book.days.values()
+    return home.records("open") is not None or any(day.commits or day.requests or day.sessions for day in days)
+
+
+def traced_keys(home: Home) -> set[str]:
+    """Return the keys in the texts of the last days, and in the open requests of the user.
+
+    A key in small letters is a trace too. Another word can then look like a key, but no card has it.
+    """
+    days, first = home.context.book.days, home.today - ONE_DAY * (ACTIVE_DAYS - 1)
+    texts = [text for date, day in days.items() if first <= date <= home.today for text in titles_of(day)]
+    return keys_in(text.upper() for text in (*texts, *(item.title for item in home.records("open") or ())))
+
+
+def is_new(card: OpenCard, home: Home) -> bool:
+    """Tell if the work on a card started in the last days."""
+    return card.started is not None and home.age(card.started) < ACTIVE_DAYS
+
+
+def oldest_first(home: Home) -> list[OpenCard]:
+    """Return the cards in progress of the user, the oldest change first."""
+    return sorted(home.records("cards") or (), key=lambda card: card.updated)
+
+
+def cards_with_no_trace(home: Home) -> list[OpenCard]:
+    """Return the cards that no work names, the oldest change first.
+
+    The date of the last change is not a trace, because a bulk change moves it.
+    """
+    if not can_trace(home):
+        return []
+    traced = traced_keys(home)
+    return [card for card in oldest_first(home) if card.key not in traced and not is_new(card, home)]
+
+
+def still_cards(home: Home) -> str:
+    """Return how many cards nobody works on. With no source of traces, only their last change can tell it."""
+    if can_trace(home):
+        name, count = "cards_no_trace", len(cards_with_no_trace(home))
+    else:
+        name, count = "cards_still", sum(home.age(card.updated) > ACTIVE_DAYS for card in home.records("cards") or ())
+    return home.say(name, n=count, days=ACTIVE_DAYS) if count else ""
+
+
 def card_number(home: Home) -> str:
     """Return the number of cards in progress."""
-    cards = home.records("cards") or []
-    still = sum(home.age(card.updated) > ACTIVE_DAYS for card in cards)
-    detail = home.say("cards_still", n=still, days=ACTIVE_DAYS) if still else ""
-    return number("purple", len(cards), home.say("cards_now"), detail)
+    return number("purple", len(home.records("cards") or ()), home.say("cards_now"), still_cards(home))
 
 
 # ---------------------------------------------------------------- where the work waits
@@ -172,11 +220,15 @@ def card_number(home: Home) -> str:
 
 @dataclass(frozen=True)
 class Wait:
-    """One row. `days` is None when nobody tells when the wait started: then the row has no time and no bar."""
+    """One row. `days` is None when nobody tells when the wait started: then the row has no time and no bar.
+
+    `hint` is the complete note, for a note that can be too long.
+    """
 
     content: str
     note: str
     days: int | None = None
+    hint: str = ""
 
 
 @dataclass(frozen=True)
@@ -211,40 +263,73 @@ def session_wait(session: OpenSession, home: Home) -> Wait:
     return Wait(f"<span>{title}</span>", f"{session.project} · {tool} · {how} · {moment(session.updated, home)}")
 
 
-def request_waits(requests: Sequence[OpenRequest], reason: Callable[[OpenRequest], str], home: Home) -> list[Wait]:
+def request_waits(
+    requests: Sequence[OpenRequest], home: Home, note: Callable[[OpenRequest], str] = lambda _item: ""
+) -> list[Wait]:
     """Return a row for each request, with its number and what is important about it."""
     names = parts.short_names(item.repo for item in requests)
     return [
         Wait(
             html.link(item.url, html.text(item.title)),
-            " · ".join(filter(None, (f"{names[item.repo]}#{item.number}", reason(item)))),
+            " · ".join(filter(None, (f"{names[item.repo]}#{item.number}", note(item)))),
             home.age(item.since) if item.since else None,
         )
         for item in requests
     ]
 
 
+def short_check(name: str) -> str:
+    """Return the last part of the path of a check. A matrix can have a path too, in its parentheses."""
+    return PATH_MARK.split(name)[-1].strip()
+
+
+def red_note(red: Sequence[str]) -> str:
+    """Return the name of the first red check, and how many more there are."""
+    others = f" +{len(red) - 1}" if len(red) > 1 else ""
+    return f"{short_check(red[0])}{others}"
+
+
+def repair_wait(request: OpenRequest, wait: Wait, home: Home) -> Wait:
+    """Put what stops a request before its number, because the end of a long note is only in the hint."""
+    if request.problem == live.CHECKS and request.red:
+        reason, complete = red_note(request.red), ", ".join(request.red)
+    else:
+        reason = complete = home.say(f"problem_{request.problem}")
+    return replace(wait, note=f"{reason} · {wait.note}", hint=f"{complete} · {wait.note}")
+
+
+def repair_waits(requests: Sequence[OpenRequest], home: Home) -> list[Wait]:
+    """Return a row for each request to repair."""
+    waits = request_waits(requests, home)
+    return [repair_wait(request, wait, home) for request, wait in zip(requests, waits, strict=True)]
+
+
 def session_queues(home: Home) -> list[Queue]:
     """Return the sessions that wait for the user."""
-    return [Queue("sessions_wait", "blue", [session_wait(session, home) for session in waiting_sessions(home)])]
+    return [Queue("sessions_column", "blue", [session_wait(session, home) for session in waiting_sessions(home)])]
 
 
 def review_queues(home: Home) -> list[Queue]:
     """Return the reviews that wait for the user."""
-    return [Queue("reviews_todo", "pink", request_waits(active_reviews(home), lambda item: item.author, home))]
+    return [Queue("reviews_todo", "pink", request_waits(active_reviews(home), home, lambda item: item.author))]
 
 
 def change_queues(home: Home) -> list[Queue]:
-    """Return the requests to merge and the ones to repair."""
+    """Return the requests that need a reviewer, the ones to merge and the ones to repair."""
     groups = by_step(home)
-    ready = request_waits(groups[READY], lambda _item: "", home)
-    broken = request_waits(groups[BROKEN], lambda item: home.say(f"problem_{item.problem}"), home)
-    return [Queue("step_ready", "green", ready), Queue("step_broken", "yellow", broken)]
+    ask = request_waits(groups[ASK], home)
+    ready = request_waits(groups[READY], home)
+    broken = repair_waits(groups[BROKEN], home)
+    return [
+        Queue("step_ask", "orange", ask),
+        Queue("step_ready", "green", ready),
+        Queue("step_broken", "yellow", broken),
+    ]
 
 
 def others_queues(home: Home) -> list[Queue]:
     """Return the requests of the user that wait for other people. An approved one waits only for its checks."""
-    waits = request_waits(by_step(home)[WAITING], lambda item: home.say("checks_run") if item.approved else "", home)
+    waits = request_waits(by_step(home)[WAITING], home, lambda item: home.say("checks_run") if item.approved else "")
     return [Queue("step_waiting", "cyan", waits, rows=5)]
 
 
@@ -258,14 +343,15 @@ def queues(kinds: dict[str, Callable[[Home], list[Queue]]], boxes: Sequence[str]
     return [queue for name, find in kinds.items() if name in boxes for queue in find(home) if queue.waits]
 
 
-def wait_row(wait: Wait, longest: int, home: Home) -> str:
+def wait_row(wait: Wait, home: Home) -> str:
     """Return a row, with its time and its bar when the start of the wait is known."""
+    content = wait.content + html.note(wait.note, wait.hint)
     if wait.days is None:
-        return html.wait(wait.content, wait.note)
-    return html.wait(wait.content, wait.note, home.days(wait.days), wait.days / longest)
+        return html.wait(content)
+    return html.wait(content, home.days(wait.days), min(wait.days / FULL_BAR, 1))
 
 
-def turn(name: str, found: Sequence[Queue], longest: int, home: Home) -> str:
+def turn(name: str, found: Sequence[Queue], home: Home) -> str:
     """Return who must act, with a column for each reason, or nothing when nothing waits.
 
     In a wide page, the two turns are parts of one grid, so all the columns have the same width.
@@ -274,7 +360,7 @@ def turn(name: str, found: Sequence[Queue], longest: int, home: Home) -> str:
         return ""
     columns = []
     for queue in found:
-        rows = "".join(wait_row(wait, longest, home) for wait in queue.shown)
+        rows = "".join(wait_row(wait, home) for wait in queue.shown)
         hidden = len(queue.waits) - len(queue.shown)
         more = html.paragraph(home.say("waits_more", n=hidden) if hidden else "")
         columns.append(f'<div class="{queue.tone}"><h4>{html.text(home.say(queue.name))}</h4>{rows}{more}</div>')
@@ -282,16 +368,10 @@ def turn(name: str, found: Sequence[Queue], longest: int, home: Home) -> str:
     return f'<div style="grid-column:span {len(found)}">{content}</div>'
 
 
-def longest_wait(found: Iterable[Queue]) -> int:
-    """Return the days of the longest wait on the page. With no wait of a day it is one, because it divides."""
-    return max((wait.days or 0 for queue in found for wait in queue.shown), default=0) or 1
-
-
 def wait_box(boxes: Sequence[str], home: Home) -> str:
     """Return who must act, and from when. The bars of the two turns have the same scale."""
     yours, others = (queues(kinds, boxes, home) for kinds in (YOURS, OTHERS))
-    longest = longest_wait(yours + others)
-    content = turn("waits_yours", yours, longest, home) + turn("waits_others", others, longest, home)
+    content = turn("waits_yours", yours, home) + turn("waits_others", others, home)
     title = f"<h2>{html.text(home.say('waits_title'))}</h2>"
     return html.block(f'{title}<section class="card turns">{content}</section>' if content else "")
 
@@ -299,13 +379,19 @@ def wait_box(boxes: Sequence[str], home: Home) -> str:
 # ---------------------------------------------------------------- cards in progress
 
 
+def card_row(card: OpenCard, note: str, home: Home) -> str:
+    """Return a card with its state, its last change and a note."""
+    words = filter(None, (card.key, card.status, home.ago(card.updated), note))
+    return html.item(html.link(card.url, html.text(card.title)), " · ".join(words))
+
+
 def card_box(home: Home) -> str:
-    """Return the cards in progress, the last one that changed first. In a wide box they are side by side."""
-    cards: list[OpenCard] = sorted(home.records("cards") or (), key=lambda card: card.updated, reverse=True)
-    rows = [
-        html.item(html.link(card.url, html.text(card.title)), f"{card.key} · {card.status} · {home.ago(card.updated)}")
-        for card in cards[: parts.ROWS]
-    ]
+    """Return the cards in progress. The ones with no trace are first, and then the last one that changed."""
+    quiet = cards_with_no_trace(home)
+    keys = {card.key for card in quiet}
+    active = [card for card in reversed(oldest_first(home)) if card.key not in keys]
+    shown = [*quiet, *active][: parts.ROWS]
+    rows = [card_row(card, home.say("no_trace") if card.key in keys else "", home) for card in shown]
     return html.card(html.text(home.say("cards_now")), [html.grid(rows)] if rows else [], "purple")
 
 
@@ -316,7 +402,8 @@ def trend_box(home: Home) -> str:
     """Return the last seven days until yesterday, against the weeks before."""
     texts = home.context.texts
     history = [home.last(7, weeks_ago) for weeks_ago in reversed(range(WEEKS))]
-    tiles = trends.tiles(trends.with_parts(history, texts), texts, judged=True)
+    shown = trends.with_opened(trends.with_parts(history, texts), history, texts)
+    tiles = trends.tiles(shown, texts, judged=True)
     note = html.text(home.say("trends_note", n=trends.COMPARED))
     return html.block(f"<h2>{html.text(home.say('trends_title'))} <small>{note}</small></h2>{tiles}" if tiles else "")
 
@@ -388,11 +475,10 @@ def day_works(home: Home, year: int) -> dict[dt.date, int]:
 
 
 def day_square(day: dt.date, work: int, limits: list[float], home: Home) -> str:
-    """Return one day. A day with data is a link to it."""
+    """Return one day. A day with data has a color and a hint. A link for each day makes the page two times larger."""
     if day not in home.context.book.days:
         return "<i></i>"
-    target = home.context.links.target(periods.of_day(periods.DAILY, day))
-    return html.note_link(target, "", f"l{level(work, limits)}", home.say("day_work", day=f"{day:%d/%m}", n=work))
+    return f'<i class="l{level(work, limits)}" title="{home.say("day_work", day=f"{day:%d/%m}", n=work)}"></i>'
 
 
 def month_block(first: dt.date, squares: dict[dt.date, str], name: str) -> str:

@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import sys
 from hashlib import sha256
 from importlib.resources import files
@@ -11,6 +12,7 @@ from spigolature import periods
 from spigolature.files import write_changed
 
 STYLE = "spigolature"
+COMMENT = re.compile(r" */\*.*?\*/\n?", re.DOTALL)
 # The styles of the versions from 0.1.0 to 0.2.1, which have no mark.
 STYLES_WITH_NO_MARK = {
     "ef15e8f65b586facd5cb3c62ca3dc1f6dd59fae43a7311875863edb133a4df6d",
@@ -55,9 +57,15 @@ def with_mark(css: str) -> str:
     return f"/* An upgrade replaces this file, but not when you change it. {sha256(css.encode()).hexdigest()} */\n{css}"
 
 
+def without_comments(css: str) -> str:
+    """Return the rules of a style."""
+    return COMMENT.sub("", css)
+
+
 def style() -> str:
-    """Return the style of this version."""
-    return with_mark(files("spigolature").joinpath("style.css").read_text(encoding="utf-8"))
+    """Return the style of this version. The comments stay in the package, because the vault does not need them."""
+    css = files("spigolature").joinpath("style.css").read_text(encoding="utf-8")
+    return with_mark(without_comments(css))
 
 
 def is_changed_by_user(content: bytes) -> bool:

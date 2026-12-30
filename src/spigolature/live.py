@@ -14,7 +14,7 @@ from spigolature.sources import Source
 from spigolature.store import as_json, read_record
 
 STALE_DAYS = 30
-READY, BROKEN, WAITING, DRAFT, STALE = STEPS = ("ready", "broken", "waiting", "draft", "stale")
+READY, BROKEN, ASK, WAITING, DRAFT, STALE = STEPS = ("ready", "broken", "ask", "waiting", "draft", "stale")
 # Each reason that stops a merge has a text in the language files.
 CONFLICT, CHANGES, CHECKS = "conflict", "changes", "checks"
 # How a session with an agent ended, the one that needs the user more first. Each one has a text too.
@@ -32,7 +32,9 @@ SHORTEST = {NO_ANSWER: dt.timedelta(minutes=10)}
 class OpenRequest:
     """One open change request. `for_team` is a review that a team must do, and not the user.
 
-    `since` is when the wait of its step started, or None when the source does not tell it.
+    `nobody_asked` is an own request with no reviewer and no review. `since` is when the wait of its step started, or
+    None when the source does not tell it. `red` has the names of the red checks, when the source gives them.
+    `conflict_unknown` is true when the source does not know yet if there is a conflict.
     """
 
     repo: str
@@ -48,6 +50,9 @@ class OpenRequest:
     checks_run: bool = False
     for_team: bool = False
     since: dt.datetime | None = None
+    nobody_asked: bool = False
+    red: tuple[str, ...] = ()
+    conflict_unknown: bool = False
 
     def step(self, now: dt.datetime) -> str:
         """Return what the request needs to go on."""
@@ -57,7 +62,12 @@ class OpenRequest:
             return READY
         if (now - self.updated).days > STALE_DAYS:
             return STALE
-        return BROKEN if self.problem else WAITING
+        return BROKEN if self.problem else self.review_step
+
+    @property
+    def review_step(self) -> str:
+        """Return who must act on a request that nothing stops: the user, when it has no reviewer, or others."""
+        return ASK if self.nobody_asked and not self.approved else WAITING
 
     @property
     def can_merge(self) -> bool:
@@ -67,7 +77,7 @@ class OpenRequest:
 
 @dataclass(frozen=True)
 class OpenCard:
-    """One card in progress."""
+    """One card in progress. `started` is when the work on it started, or None when the source does not tell it."""
 
     key: str
     title: str
@@ -75,6 +85,7 @@ class OpenCard:
     url: str
     person: str
     updated: dt.datetime
+    started: dt.datetime | None = None
 
 
 @dataclass(frozen=True)
@@ -167,12 +178,30 @@ def ask_all(sources: Iterable[Source], config: Config) -> dict[tuple[str, str], 
         return dict(zip(wanted, answers, strict=True))
 
 
+def with_conflicts(old: list[OpenRequest], new: list[OpenRequest]) -> list[OpenRequest]:
+    """Keep the conflicts of the last answer that the source does not know now.
+
+    After each change of the main branch, GitHub forgets the conflicts, and it finds them again some minutes later.
+    """
+    known = {request.url for request in old if request.problem == CONFLICT}
+    return [
+        replace(request, problem=CONFLICT, since=None) if request.conflict_unknown and request.url in known else request
+        for request in new
+    ]
+
+
+def next_part(last: Part, box: str, records: list, now: dt.datetime) -> Part:
+    """Return the new answer of a source for a box."""
+    return Part(now, with_conflicts(last.records, records) if box == "open" else records)
+
+
 def refresh(old: Live, answers: dict[tuple[str, str], list | SourceError], now: dt.datetime) -> Live:
     """Take the new answers. A source that failed keeps its last good one."""
     new = {}
     for key, answer in answers.items():
+        last = old.get(key, Part(now, []))
         failed = isinstance(answer, SourceError)
-        new[key] = replace(old.get(key, Part(now, [])), failed=True) if failed else Part(now, answer)
+        new[key] = replace(last, failed=True) if failed else next_part(last, key[1], answer, now)
     return new
 
 

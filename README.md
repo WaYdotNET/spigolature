@@ -131,6 +131,7 @@ exclude = ["*/test/*"]
 [github]
 enabled = true
 bots_count_as_review = false
+approval_checks = []       # checks that stay red until a person approves, such as ["needs-approval"]
 
 [jira]
 enabled = true
@@ -165,7 +166,9 @@ daily = "08:30"
 
 - **`[notes.*]`** tells where your periodic notes are: `daily`, `weekly`, `monthly`, `quarterly`, `yearly`. The links of the boards then go to your notes.
 - **`[groups]`** makes a report for each group. `init` finds the folders of your repositories and asks which ones are for work and which ones are personal. Each text is a folder below your `roots`, the owner of a repository on GitHub or GitLab, or both with the repository, such as `my-company/shop`. A card has no repository: `cards` gives all of them to a group, and `cards/SHOP` only the ones of a project. The AI sessions are only in the report of everything.
-- **`sessions`**, **`reviews`** and **`changes`** are one box, in the place of the first one. A bar tells how long a pull request waits: from the review request, the approval, the changes requested or the first red check. A session has its hour, and no bar. When the source does not tell when a wait started, there is no bar.
+- **`sessions`**, **`reviews`** and **`changes`** are one box, in the place of the first one. A bar tells how long a pull request waits: from the review request, the approval, the changes requested or the first red check. A session has its hour, and no bar. When the source does not tell when a wait started, there is no bar. A bar is full at 30 days.
+- **`approval_checks`** has the checks that are red only because an approval is missing. A pull request with no other red check is not something to repair: it waits for a review. If nobody was asked for one, it is in "Ask for a review".
+- **`cards`** has the cards in progress. A card has no trace when no commit, no pull request and no AI session of the last 14 days has its key. An open pull request is also a trace, but only with the box `changes` on.
 - **`sessions`** shows the sessions of the agents that stopped, asked you something or finished a turn in the last day. A finished turn can be finished work: the files of the sessions do not tell the difference. The home changes when a scan runs, so it is not a live view.
 - **`ai`** ranks the tools, the models and the projects by tokens. Most tokens are the ones that the cache gives again, and the title says how many. The work in a folder that is not a repository has its own line.
 - **`properties = true`** writes `merged`, `reviews`, `cards`, `ai_cost` and other properties in those notes, only after the period ends. A Bases table can sort and filter them.
@@ -175,6 +178,7 @@ daily = "08:30"
 ## Your data
 
 - Everything is in your vault, in the folder `Spigolature`: one JSON file for each day in `data`, and the pages in `boards`. You can delete `boards` at any time: `spigolature render` writes it again with no network.
+- [The day file](https://github.com/WaYdotNET/spigolature/blob/main/docs/data.md) describes the JSON, if you want to read it with another tool.
 - A commit, a card or a session that a scan saw stays, also when the branch goes away or the agent deletes its old sessions.
 - When a service does not answer, the page says it and shows the last good data. An error never looks like a zero.
 - The network calls go only to the sources that are on and, if you turn it on, to the command of `[review]`. There is no telemetry.
@@ -208,6 +212,31 @@ Each choice follows the same rules:
 | `apply`, `status` | the timers and the hooks |
 | `doctor` | check that everything works |
 | `demo FOLDER` | a vault with false data |
+
+## Remove it
+
+Do these steps in this order. The timers and the hooks call the program, so they go first.
+
+1. In `~/.config/spigolature/config.toml`, set `daily = "off"`, `interval = "off"` and `hooks = []` below `[refresh]`. Then run `spigolature apply`.
+2. In Obsidian, open **Settings → Appearance → CSS snippets** and turn off `spigolature`. Then delete `.obsidian/snippets/spigolature.css` in your vault.
+3. Delete the config and the cache:
+
+   ```sh
+   rm -r ~/.config/spigolature
+   rm -r ~/Library/Caches/spigolature   # macOS
+   rm -r ~/.cache/spigolature           # Linux
+   ```
+
+4. If you saved a token, delete it. For Linear, the name is `spigolature-linear`:
+
+   ```sh
+   security delete-generic-password -s spigolature-jira   # macOS
+   secret-tool clear service spigolature-jira             # Linux
+   ```
+
+5. Remove the program: `uv tool uninstall spigolature`.
+
+Your data stays in the vault until you delete the folder `Spigolature`. The agents delete their old sessions, so this can be the only copy. The links and the properties in your notes also stay.
 
 ## Development
 

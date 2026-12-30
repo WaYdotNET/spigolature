@@ -7,8 +7,11 @@ import urllib.error
 
 import pytest
 from conftest import NOW, Repo
+from factories import make_config
 
 from spigolature import config, scan
+from spigolature.config import JiraConfig
+from spigolature.sources import jira as source
 
 ON = """[jira]
 enabled = true
@@ -109,3 +112,16 @@ def test_the_team_gets_no_request_when_its_box_is_off(run, jira):
 
     live = [body["jql"] for _, body, _ in jira.requests if "In Progress" in body.get("jql", "")]
     assert live == ['assignee = currentUser() AND statusCategory = "In Progress"']
+
+
+def test_a_card_in_progress_tells_when_its_work_started(jira, monkeypatch):
+    card = issue("SHOP-1", status="In Progress")
+    times = {"updated": "2026-03-09T10:00:00.000+0100", "statuscategorychangedate": "2026-03-02T10:00:00.000+0100"}
+    monkeypatch.setattr(
+        jira, "answer", lambda body: [{**card, "fields": {**card["fields"], **times, "assignee": None}}]
+    )
+
+    (found,) = source.own_cards(make_config(jira=JiraConfig("https://shop.example", "ada@example.com", "")))
+
+    assert found.updated == dt.datetime(2026, 3, 9, 9, tzinfo=dt.UTC)
+    assert found.started == dt.datetime(2026, 3, 2, 9, tzinfo=dt.UTC)

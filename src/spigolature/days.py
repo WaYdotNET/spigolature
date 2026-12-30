@@ -251,11 +251,20 @@ def works(day: Day) -> dict[str, Counter[str]]:
     return repos
 
 
-def named_keys(day: Day) -> set[str]:
-    """Return the keys of the cards in the texts of a day."""
-    texts = [record.title for record in (*day.requests, *day.sessions)] + [commit.subject for commit in day.commits]
+def keys_in(texts: Iterable[str]) -> set[str]:
+    """Return the keys of the cards in some texts."""
     found = (match for text in texts for match in CARD_KEY.finditer(text))
     return {match[0] for match in found if match[1] not in NOT_CARDS}
+
+
+def titles_of(day: Day) -> list[str]:
+    """Return the texts of a day that can name a card."""
+    return [record.title for record in (*day.requests, *day.sessions)] + [commit.subject for commit in day.commits]
+
+
+def named_keys(day: Day) -> set[str]:
+    """Return the keys of the cards in the texts of a day."""
+    return keys_in(titles_of(day))
 
 
 def all_cards(day: Day) -> list[Card]:

@@ -37,6 +37,7 @@ KEYS: dict[str, tuple[type, object]] = {
     "git.exclude": (list, []),
     "github.enabled": (bool, False),
     "github.bots_count_as_review": (bool, False),
+    "github.approval_checks": (list, []),
     "gitlab.enabled": (bool, False),
     "jira.enabled": (bool, False),
     "jira.site": (str, ""),
@@ -109,6 +110,7 @@ class Config:
     git: GitConfig
     github: bool
     bots_count_as_review: bool
+    approval_checks: tuple[str, ...]
     gitlab: bool
     jira: JiraConfig | None
     linear: str | None
@@ -298,6 +300,7 @@ def load(path: Path) -> Config:
         git=git_config(values),
         github=values["github.enabled"],
         bots_count_as_review=values["github.bots_count_as_review"],
+        approval_checks=tuple(values["github.approval_checks"]),
         gitlab=values["gitlab.enabled"],
         jira=jira_config(values),
         linear=values["linear.team"] if values["linear.enabled"] else None,

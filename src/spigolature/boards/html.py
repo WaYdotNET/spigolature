@@ -35,10 +35,16 @@ def item(content: str, note: str) -> str:
     return f'<div class="item">{content}<small>{text(note)}</small></div>'
 
 
-def wait(content: str, note: str, time: str = "", share: float = 0) -> str:
-    """Return a row with a small note, and with a time and its bar when the time is known."""
+def note(content: str, hint: str = "") -> str:
+    """Return a small note. One with a hint stays on one line, because the hint has all of it."""
+    title = f' title="{escape(hint)}"' if hint else ""
+    return f"<small{title}>{text(content)}</small>"
+
+
+def wait(content: str, time: str = "", share: float = 0) -> str:
+    """Return a row, with a time and its bar when the time is known."""
     bar = f'<b>{text(time)}</b><i style="width:{share:.0%}"></i>' if time else ""
-    return f'<div class="wait">{content}<small>{text(note)}</small>{bar}</div>'
+    return f'<div class="wait">{content}{bar}</div>'
 
 
 def meter(content: str, value: int, top: int) -> str:

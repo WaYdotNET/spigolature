@@ -1,8 +1,11 @@
 """The board of a week, a month, a quarter or a year."""
 
+from collections.abc import Iterable
+
 from spigolature import periods
 from spigolature.boards import html, parts, trends
 from spigolature.boards.parts import Context
+from spigolature.boards.trends import Trend
 from spigolature.days import Document
 from spigolature.periods import Period
 from spigolature.texts import Texts
@@ -10,8 +13,6 @@ from spigolature.totals import Totals
 
 HISTORY = 8
 REPOS = 8
-# A quarter and a year have hundreds of requests. Their lists are in the boards of the months.
-WITH_LISTS = (periods.WEEKLY, periods.MONTHLY)
 OPEN = ("draft", "approved", "in-progress", "on-hold")
 
 
@@ -28,11 +29,21 @@ def facts(period: Period, totals: Totals, context: Context) -> str:
     return " · ".join(filter(None, (state, parts.counts(numbers, texts) or texts.say("no_work"))))
 
 
+def tiles_of(shown: Iterable[Trend], period: Period, context: Context) -> str:
+    """Return some numbers of a period. A period that is not complete has no judgment."""
+    return html.block(trends.tiles(shown, context.texts, judged=not context.book.is_open(period)))
+
+
 def tiles(period: Period, context: Context) -> str:
-    """Return the numbers of a period with the ones before it. A period that is not complete has no judgment."""
+    """Return the numbers of a period with the ones before it."""
+    return tiles_of(trends.trends_of(context.book.history(period, HISTORY), context.texts), period, context)
+
+
+def tiles_with_opened(period: Period, context: Context) -> str:
+    """Return the same numbers for the board of the period, with the opened requests next to the merged ones."""
     history = context.book.history(period, HISTORY)
-    judged = not context.book.is_open(period)
-    return html.block(trends.tiles(trends.trends_of(history, context.texts), context.texts, judged))
+    shown = trends.with_opened(trends.trends_of(history, context.texts), history, context.texts)
+    return tiles_of(shown, period, context)
 
 
 def child_card(period: Period, context: Context) -> str:
@@ -57,12 +68,11 @@ def document_card(documents: tuple[Document, ...], texts: Texts) -> str:
 
 
 def lists(period: Period, totals: Totals, texts: Texts) -> list[str]:
-    """Return the closed lists. A month can have hundreds of cards, so their list is in the boards of its weeks."""
-    if period.kind not in WITH_LISTS:
+    """Return the closed lists of a week. A longer period has hundreds of records, and they are in its weeks."""
+    if period.kind != periods.WEEKLY:
         return []
-    cards = parts.card_list(totals.cards, texts) if period.kind == periods.WEEKLY else ""
     requests = parts.request_list(texts.say("requests_title"), totals.requests)
-    return [requests, cards, parts.document_list(totals.documents, texts)]
+    return [requests, parts.card_list(totals.cards, texts), parts.document_list(totals.documents, texts)]
 
 
 def render(period: Period, context: Context) -> str:
@@ -77,7 +87,7 @@ def render(period: Period, context: Context) -> str:
     return html.page(
         [
             parts.header(period, facts(period, totals, context), (), context),
-            tiles(period, context),
+            tiles_with_opened(period, context),
             html.cards(boxes),
             *lists(period, totals, context.texts),
             context.reviews.get(period.label, ""),
