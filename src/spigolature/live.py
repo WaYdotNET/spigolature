@@ -30,7 +30,10 @@ SHORTEST = {NO_ANSWER: dt.timedelta(minutes=10)}
 
 @dataclass(frozen=True)
 class OpenRequest:
-    """One open change request. `for_team` is a review that a team must do, and not the user."""
+    """One open change request. `for_team` is a review that a team must do, and not the user.
+
+    `since` is when the wait of its step started, or None when the source does not tell it.
+    """
 
     repo: str
     number: int
@@ -44,6 +47,7 @@ class OpenRequest:
     problem: str = ""
     checks_run: bool = False
     for_team: bool = False
+    since: dt.datetime | None = None
 
     def step(self, now: dt.datetime) -> str:
         """Return what the request needs to go on."""

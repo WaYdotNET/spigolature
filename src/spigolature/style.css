@@ -24,7 +24,7 @@
   font-size: var(--font-ui-small);
   line-height: 1.4;
 }
-.spigo :is(p, section, h1, h2, h3) {
+.spigo :is(p, section, h1, h2, h3, h4) {
   margin: 0;
 }
 .spigo a {
@@ -42,7 +42,7 @@
 .spigo a:hover {
   text-decoration: underline;
 }
-.spigo :is(small, header p, .card > p, .legend) {
+.spigo :is(small, header p, .card > p, .turns p, .legend) {
   color: var(--text-muted);
 }
 .spigo small {
@@ -61,7 +61,6 @@
 .spigo small.good { color: var(--color-green); }
 .spigo small.bad { color: var(--color-red); }
 
-/* Title, numbers, links. */
 .spigo header {
   display: flex;
   flex-wrap: wrap;
@@ -137,8 +136,10 @@
   align-content: start;
   column-gap: 10px;
   padding: 10px 16px;
-  border: 1px solid color-mix(in srgb, var(--tone) 35%, transparent);
   border-radius: 14px;
+}
+.spigo :is(.tile, .card.verdict) {
+  border: 1px solid color-mix(in srgb, var(--tone) 35%, transparent);
   background: color-mix(in srgb, var(--tone) 12%, var(--background-primary));
 }
 .spigo .tile > :not(.columns) {
@@ -160,9 +161,11 @@
   width: 56px;
   height: 42px;
 }
-.spigo .columns i {
+.spigo :is(.columns, .bars, .growth) i {
   flex: 1;
   border-radius: 2px 2px 0 0;
+}
+.spigo .columns i {
   background: color-mix(in srgb, var(--tone) 35%, transparent);
 }
 .spigo .columns i:last-child {
@@ -176,11 +179,10 @@
   }
 }
 
-/* Boxes. */
 .spigo .cards {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
-  gap: 12px;
+  gap: 12px var(--gap, 12px);
   margin-bottom: 12px;
 }
 .spigo > .card {
@@ -200,19 +202,19 @@
   color: var(--text-normal);
 }
 
-/* Boxes with bars: more room for the names, and each box as tall as its content. */
+/* Boxes with bars: more room for the names, and as tall as their content. */
 .spigo .cards:has(.row) {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
   align-items: start;
 }
-/* The last box of three takes the whole second line. */
+/* The last box of three takes the second line. */
 @container (min-width: 532px) and (max-width: 803px) {
   .spigo .cards:has(.row) > .card:nth-child(3):last-child {
     grid-column: 1 / -1;
   }
 }
 
-/* The numbers of some years together: the names on the left, a group of bars for each year on the right. */
+/* The years together: the names on the left, a group of bars for each one on the right. */
 .spigo .cards:has(.movement, .verdicts) {
   grid-template-columns: 1fr;
 }
@@ -241,13 +243,6 @@
 .spigo .movement .lines {
   flex: 3 1 230px;
 }
-.spigo .movement .lines i {
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  margin-right: 8px;
-  border-radius: 3px;
-}
 .spigo .movement i {
   background: var(--tone);
 }
@@ -269,10 +264,6 @@
   margin-bottom: 4px;
   border-bottom: 1px solid var(--line);
 }
-.spigo .bars i {
-  flex: 1;
-  border-radius: 2px 2px 0 0;
-}
 .spigo .verdicts {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
@@ -280,11 +271,9 @@
 }
 .spigo .card.verdict {
   padding: 10px 14px;
-  border: 1px solid color-mix(in srgb, var(--tone) 35%, transparent);
-  background: color-mix(in srgb, var(--tone) 10%, var(--background-primary));
 }
 
-/* A number in the years: a column and a value for each year, and four small columns for its quarters. */
+/* A number in the years: a column for each year, and four small ones for its quarters. */
 .spigo .cards:has(.growth) {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
 }
@@ -318,9 +307,7 @@
   min-height: 1.4em;
 }
 .spigo .growth i {
-  flex: 1;
   max-width: 24px;
-  border-radius: 2px 2px 0 0;
   background: color-mix(in srgb, var(--tone) 40%, transparent);
 }
 .spigo .growth div:last-child i {
@@ -335,35 +322,63 @@
   color: var(--text-normal);
 }
 
-/* A title and a small note. */
-.spigo .item {
+/* The waits. All the columns have one width, and the bars one scale. */
+.spigo .turns {
+  --gap: 28px;
+}
+@container (max-width: 1229px) {
+  .spigo .turns .cards {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, max(240px, 34%)), 1fr));
+  }
+}
+@container (min-width: 1230px) {
+  .spigo .turns {
+    display: grid;
+    grid: auto / auto-flow 1fr;
+    gap: 28px;
+  }
+}
+.spigo h4 {
+  font-size: 1em;
+  color: var(--tone);
+}
+.spigo .wait {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.spigo .wait b {
+  grid-area: 1 / 2;
+}
+.spigo .wait :is(small, i) {
+  grid-column: 1 / 3;
+}
+
+.spigo :is(.item, .row, .wait) {
   display: grid;
   padding: 6px 0;
   border-top: 1px solid var(--line);
 }
-.spigo :is(.item, .row) > :is(a, span) {
+.spigo :is(.item, .row, .wait) > :is(a, span) {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
-/* A name, its bar and its number. */
 .spigo .row {
-  display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(24px, 30%) minmax(2.5ch, auto);
   align-items: center;
   gap: 12px;
-  padding: 6px 0;
-  border-top: 1px solid var(--line);
 }
-.spigo .row i {
-  height: 10px;
-  min-width: 4px;
+.spigo :is(.row, .wait) i {
+  min-width: 5px;
+  height: 5px;
   border-radius: 99px;
   background: var(--tone);
 }
+.spigo .row i {
+  height: 10px;
+}
 
-/* A row of the ranking, with its change. The numbers have a fixed width, so the bars start at the same place. */
+/* The ranking. Its numbers have a fixed width, so the bars start at the same place. */
 .spigo .rank {
   grid-template-columns: minmax(0, 1fr) 14% 8ch 6ch;
   gap: 8px;
@@ -396,11 +411,11 @@
   margin-bottom: 8px;
   font-size: 0.88em;
 }
-.spigo .legend i {
+.spigo :is(.legend, .movement .lines) i {
   display: inline-block;
-  width: 9px;
-  height: 9px;
-  margin-right: 5px;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
   border-radius: 3px;
 }
 .spigo .c1 { background: var(--color-purple); }
@@ -467,7 +482,7 @@
   font-weight: bold;
 }
 
-/* On paper: no closed lists and no links to other pages, the same colors, and no box on two pages. */
+/* On paper: no closed lists, no links, the same colors, and no box on two pages. */
 @media print {
   .spigo {
     font-size: 11px;

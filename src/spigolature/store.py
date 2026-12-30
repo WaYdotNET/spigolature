@@ -17,7 +17,7 @@ KINDS = {
     "usage": Usage,
     "documents": Document,
 }
-TIMES = ("time", "opened", "merged", "updated")
+TIMES = ("time", "opened", "merged", "updated", "since")
 LISTS = ("did",)
 
 

@@ -4,6 +4,11 @@ All notable changes to this project are in this file. The versions follow [Seman
 
 ## [Unreleased]
 
+- The home shows where the work waits: what is your turn, what is the turn of others, and from when. One box takes the place of the bar of the open PRs and of the lists of sessions, reviews, PRs to merge and PRs to repair. The config does not change.
+- The time of a wait starts from what happened: the review request, the approval, the changes requested or the first red check. A PR that is old but approved today waits from today. GitHub does not tell when a conflict started, so a conflict has no time. The PRs of GitLab have no time yet.
+- A scan of GitHub reads more data for each open PR, so it can take about two times longer.
+- The cards in progress are side by side when their box is wide.
+
 ## [0.3.0] - 2026-12-26
 
 - The home shows the sessions of Claude Code and omp that wait for you: an open question, a stop, a message with no answer, and a turn that finished in the last day. If you have `[home]` in your config, add `"sessions"` to `boxes`.

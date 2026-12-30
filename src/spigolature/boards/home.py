@@ -3,8 +3,9 @@
 import datetime as dt
 import statistics
 from collections import Counter
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
+from functools import partial
 from itertools import groupby
 
 from spigolature import live, periods
@@ -13,7 +14,7 @@ from spigolature.boards.parts import Context
 from spigolature.boards.period import OPEN
 from spigolature.days import Document
 from spigolature.links import report as report_page
-from spigolature.live import BROKEN, ENDINGS, READY, STALE, Live, OpenCard, OpenRequest, OpenSession
+from spigolature.live import BROKEN, ENDINGS, READY, STALE, WAITING, Live, OpenCard, OpenRequest, OpenSession
 from spigolature.periods import ONE_DAY, Period
 from spigolature.texts import Texts
 from spigolature.totals import Totals
@@ -53,13 +54,16 @@ class Home:
         return self.context.book.totals(Period("window", f"{days}-{end}", end - ONE_DAY * (days - 1), end))
 
     def age(self, time: dt.datetime) -> int:
-        """Return the full days from a time."""
-        return (self.now - time).days
+        """Return the full days from a time. It can come after the start of the scan, and then it is zero."""
+        return max((self.now - time).days, 0)
+
+    def days(self, number: int) -> str:
+        """Return a number of days as a short text."""
+        return self.say("days", n=number) if number else self.say("today")
 
     def ago(self, time: dt.datetime) -> str:
         """Return an age as a short text."""
-        days = self.age(time)
-        return self.say("days", n=days) if days else self.say("today")
+        return self.days(self.age(time))
 
 
 # ---------------------------------------------------------------- header
@@ -97,26 +101,31 @@ def header(home: Home) -> str:
 
 
 def waiting_sessions(home: Home) -> list[OpenSession]:
-    """Return the sessions that wait for the user, the most urgent first.
+    """Return the sessions that wait for the user, the most urgent first, and then the longest wait.
 
     The last session with a title decides for the older ones, also when it works now: the user started the work again.
     """
     found = sorted(home.records("sessions") or (), key=lambda item: item.updated)
     last = {item.name: item for item in found}
     waiting = [item for item in last.values() if item.waits(home.now)]
-    return sorted(waiting, key=lambda item: (ENDINGS.index(item.ending), item.age(home.now)))
+    return sorted(waiting, key=lambda item: (ENDINGS.index(item.ending), item.updated))
+
+
+def longest_first(requests: Iterable[OpenRequest]) -> list[OpenRequest]:
+    """Return the requests with the longest wait first, and the ones with no known start at the end."""
+    return sorted(requests, key=lambda item: (item.since is None, item.since or item.opened))
 
 
 def active_reviews(home: Home) -> list[OpenRequest]:
-    """Return the reviews that wait for the user, the oldest first. An old request with no news does not wait."""
-    waiting = [item for item in home.records("reviews") or () if home.age(item.updated) <= ACTIVE_DAYS]
-    return sorted((item for item in waiting if not item.for_team), key=lambda item: item.opened)
+    """Return the reviews that wait for the user. An old request with no news does not wait."""
+    waiting = (item for item in home.records("reviews") or () if home.age(item.updated) <= ACTIVE_DAYS)
+    return longest_first(item for item in waiting if not item.for_team)
 
 
 def by_step(home: Home) -> dict[str, list[OpenRequest]]:
-    """Group the open requests of the user by what they need, the last one that changed first."""
+    """Group the open requests of the user by what they need."""
     groups: dict[str, list[OpenRequest]] = {step: [] for step in live.STEPS}
-    for request in sorted(home.records("open") or (), key=lambda item: item.updated, reverse=True):
+    for request in longest_first(home.records("open") or ()):
         groups[request.step(home.now)].append(request)
     return groups
 
@@ -157,13 +166,31 @@ def card_number(home: Home) -> str:
     return number("purple", len(cards), home.say("cards_now"), detail)
 
 
-def request_rows(requests: Sequence[OpenRequest], note: Callable[[OpenRequest], str]) -> list[str]:
-    """Return a row for each request, with its number and what is important about it."""
-    names = parts.short_names(item.repo for item in requests)
-    return [
-        html.item(html.link(item.url, html.text(item.title)), f"{names[item.repo]}#{item.number} · {note(item)}")
-        for item in requests[: parts.ROWS]
-    ]
+# ---------------------------------------------------------------- where the work waits
+
+
+@dataclass(frozen=True)
+class Wait:
+    """One row. `days` is None when nobody tells when the wait started: then the row has no time and no bar."""
+
+    content: str
+    note: str
+    days: int | None = None
+
+
+@dataclass(frozen=True)
+class Queue:
+    """What waits for the same reason, in the order of the page, which shows only the first rows."""
+
+    title: str
+    tone: str
+    waits: list[Wait]
+    rows: int = 3
+
+    @property
+    def shown(self) -> list[Wait]:
+        """Return the waits that the page shows."""
+        return self.waits[: self.rows]
 
 
 def moment(time: dt.datetime, home: Home) -> str:
@@ -173,58 +200,110 @@ def moment(time: dt.datetime, home: Home) -> str:
     return home.say(key, day=f"{local:%d/%m}", time=f"{local:%H:%M}")
 
 
-def session_row(session: OpenSession, home: Home) -> str:
+def session_wait(session: OpenSession, home: Home) -> Wait:
     """Return a session with its project, its tool, how it ended and when."""
     tool, how = home.say(f"source_{session.tool}"), home.say(f"ending_{session.ending}")
-    note = f"{session.project} · {tool} · {how} · {moment(session.updated, home)}"
-    return html.item(f"<span>{html.text(session.title or home.say('no_title'))}</span>", note)
+    title = html.text(session.title or home.say("no_title"))
+    return Wait(f"<span>{title}</span>", f"{session.project} · {tool} · {how} · {moment(session.updated, home)}")
 
 
-def session_box(home: Home) -> str:
+def request_waits(requests: Sequence[OpenRequest], reason: Callable[[OpenRequest], str], home: Home) -> list[Wait]:
+    """Return a row for each request, with its number and what is important about it."""
+    names = parts.short_names(item.repo for item in requests)
+    return [
+        Wait(
+            html.link(item.url, html.text(item.title)),
+            " · ".join(filter(None, (f"{names[item.repo]}#{item.number}", reason(item)))),
+            home.age(item.since) if item.since else None,
+        )
+        for item in requests
+    ]
+
+
+def session_queues(home: Home) -> list[Queue]:
     """Return the sessions that wait for the user."""
-    rows = [session_row(session, home) for session in waiting_sessions(home)[: parts.ROWS]]
-    return html.card(html.text(home.say("sessions_wait")), rows, "blue")
+    return [Queue("sessions_wait", "blue", [session_wait(session, home) for session in waiting_sessions(home)])]
 
 
-def review_box(home: Home) -> str:
-    """Return the reviews to do."""
-
-    def note(item: OpenRequest) -> str:
-        return f"{item.author} · {home.say('open_from', time=home.ago(item.opened))}"
-
-    return html.card(html.text(home.say("reviews_todo")), request_rows(active_reviews(home), note), "pink")
+def review_queues(home: Home) -> list[Queue]:
+    """Return the reviews that wait for the user."""
+    return [Queue("reviews_todo", "pink", request_waits(active_reviews(home), lambda item: item.author, home))]
 
 
-def change_box(home: Home) -> str:
+def change_queues(home: Home) -> list[Queue]:
     """Return the requests to merge and the ones to repair."""
     groups = by_step(home)
-    ready = request_rows(groups[READY], lambda item: home.say("last_news", time=home.ago(item.updated)))
-    broken = request_rows(
-        groups[BROKEN], lambda item: f"{home.say(f'problem_{item.problem}')} · {home.ago(item.updated)}"
-    )
-    boxes = html.card(html.text(home.say("step_ready")), ready, "green")
-    return boxes + html.card(html.text(home.say("step_broken")), broken, "yellow")
+    ready = request_waits(groups[READY], lambda _item: "", home)
+    broken = request_waits(groups[BROKEN], lambda item: home.say(f"problem_{item.problem}"), home)
+    return [Queue("step_ready", "green", ready), Queue("step_broken", "yellow", broken)]
 
 
-def open_bar(home: Home) -> str:
-    """Return all the open requests of the user as one bar."""
-    counts = {step: len(items) for step, items in by_step(home).items() if items}
-    total = sum(counts.values())
-    if not total:
+def others_queues(home: Home) -> list[Queue]:
+    """Return the requests of the user that wait for other people. An approved one waits only for its checks."""
+    waits = request_waits(by_step(home)[WAITING], lambda item: home.say("checks_run") if item.approved else "", home)
+    return [Queue("step_waiting", "muted", waits, rows=5)]
+
+
+# The boxes of the config that are in the same box of the home, with what waits for the user in each one.
+YOURS = {"sessions": session_queues, "reviews": review_queues, "changes": change_queues}
+OTHERS = {"changes": others_queues}
+
+
+def queues(kinds: dict[str, Callable[[Home], list[Queue]]], boxes: Sequence[str], home: Home) -> list[Queue]:
+    """Return what waits in the boxes that are on."""
+    return [queue for name, find in kinds.items() if name in boxes for queue in find(home) if queue.waits]
+
+
+def wait_row(wait: Wait, longest: int, home: Home) -> str:
+    """Return a row, with its time and its bar when the start of the wait is known."""
+    if wait.days is None:
+        return html.wait(wait.content, wait.note)
+    return html.wait(wait.content, wait.note, home.days(wait.days), wait.days / longest)
+
+
+def turn(title: str, found: Sequence[Queue], longest: int, home: Home) -> str:
+    """Return who must act, with a column for each reason, or nothing when nothing waits.
+
+    In a wide page, the two turns are parts of one grid, so all the columns have the same width.
+    """
+    columns = []
+    for queue in found:
+        rows = "".join(wait_row(wait, longest, home) for wait in queue.shown)
+        hidden = len(queue.waits) - len(queue.shown)
+        more = html.paragraph(home.say("waits_more", n=hidden) if hidden else "")
+        columns.append(f'<div class="{queue.tone}"><h4>{html.text(home.say(queue.title))}</h4>{rows}{more}</div>')
+    if not found:
         return ""
-    shares = [(f"{count} {home.say(f'step_{step}_short')}", count / total) for step, count in counts.items()]
-    box = html.card(html.text(home.say("open_requests", n=total)), [parts.share_bar("", shares, percent=False)])
-    return html.block(box)
+    content = f'<h3>{html.text(home.say(title))}</h3><div class="cards">{"".join(columns)}</div>'
+    return f'<div style="grid-column:span {len(found)}">{content}</div>'
+
+
+def longest_wait(found: Iterable[Queue]) -> int:
+    """Return the days of the longest wait on the page. With no wait of a day it is one, because it divides."""
+    return max((wait.days or 0 for queue in found for wait in queue.shown), default=0) or 1
+
+
+def wait_box(boxes: Sequence[str], home: Home) -> str:
+    """Return who must act, and from when. The bars of the two turns have the same scale."""
+    yours, others = (queues(kinds, boxes, home) for kinds in (YOURS, OTHERS))
+    longest = longest_wait(yours + others)
+    content = turn("waits_yours", yours, longest, home) + turn("waits_others", others, longest, home)
+    title = f"<h2>{html.text(home.say('waits_title'))}</h2>"
+    return html.block(f'{title}<section class="card turns">{content}</section>' if content else "")
+
+
+# ---------------------------------------------------------------- cards in progress
 
 
 def card_box(home: Home) -> str:
-    """Return the cards in progress, the last one that changed first."""
+    """Return the cards in progress, the last one that changed first. In a wide box they are side by side."""
     cards: list[OpenCard] = sorted(home.records("cards") or (), key=lambda card: card.updated, reverse=True)
     rows = [
         html.item(html.link(card.url, html.text(card.title)), f"{card.key} · {card.status} · {home.ago(card.updated)}")
         for card in cards[: parts.ROWS]
     ]
-    return html.card(html.text(home.say("cards_now")), rows, "purple")
+    content = [f'<div class="cards">{"".join(rows)}</div>'] if rows else []
+    return html.card(html.text(home.say("cards_now")), content, "purple")
 
 
 # ---------------------------------------------------------------- context
@@ -342,9 +421,6 @@ def year_box(home: Home) -> str:
 
 NUMBERS = {"sessions": session_number, "reviews": review_number, "changes": change_numbers, "cards": card_number}
 SMALL = {
-    "sessions": session_box,
-    "reviews": review_box,
-    "changes": change_box,
     "cards": card_box,
     "last_day": last_day_box,
     "documents": document_box,
@@ -354,10 +430,15 @@ WIDE = {"trends": trend_box, "ai": ranking_box, "year": year_box}
 
 
 def body(boxes: Sequence[str], home: Home) -> list[str]:
-    """Return the boxes in the order of the config. The small ones that are near share a row."""
+    """Return the boxes in the order of the config. The small ones that are near share a row.
+
+    The boxes with something that waits are one box, in the place of the first one.
+    """
+    large = WIDE | {"waits": partial(wait_box, boxes)}
+    order = dict.fromkeys("waits" if name in YOURS else name for name in boxes)
     sections = []
-    for is_small, names in groupby(boxes, SMALL.__contains__):
-        content = [(SMALL | WIDE)[name](home) for name in names]
+    for is_small, names in groupby(order, SMALL.__contains__):
+        content = [(SMALL | large)[name](home) for name in names]
         sections += [html.cards(content)] if is_small else content
     return sections
 
@@ -366,4 +447,4 @@ def render(boxes: Sequence[str], home: Home) -> str:
     """Return the home."""
     numbers = "".join(NUMBERS[name](home) for name in boxes if name in NUMBERS)
     tiles = html.block(f'<div class="tiles">{numbers}</div>' if numbers else "")
-    return html.page([header(home), tiles, open_bar(home), *body(boxes, home)])
+    return html.page([header(home), tiles, *body(boxes, home)])

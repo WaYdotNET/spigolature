@@ -1,6 +1,7 @@
 """The live data and the home."""
 
 import datetime as dt
+import json
 
 import pytest
 from conftest import NOW
@@ -9,6 +10,7 @@ from factories import DATE, ITALIAN, make_commit, make_context, make_request, ma
 from spigolature import live
 from spigolature.boards import home
 from spigolature.boards.home import Home
+from spigolature.config import BOXES
 from spigolature.days import Day, Document
 from spigolature.errors import SourceError
 from spigolature.live import OpenCard, OpenRequest, OpenSession, Part
@@ -22,10 +24,13 @@ def days_ago(number):
     return MOMENT - dt.timedelta(days=number)
 
 
-def open_request(number=1, opened=3, updated=1, **changes):
-    """Build an open request."""
+def open_request(number=1, opened=3, updated=1, waits=None, **changes):
+    """Build an open request. `waits` is the number of days of its wait, when it is known."""
     values = {"repo": "team/shop", "title": f"title {number}", "url": f"https://example.com/{number}", "author": "bob"}
-    return OpenRequest(number=number, opened=days_ago(opened), updated=days_ago(updated), **{**values, **changes})
+    since = None if waits is None else days_ago(waits)
+    return OpenRequest(
+        number=number, opened=days_ago(opened), updated=days_ago(updated), since=since, **{**values, **changes}
+    )
 
 
 def open_card(person="Bob", updated=1):
@@ -36,6 +41,11 @@ def open_card(person="Bob", updated=1):
 def open_session(title="write the page", ending="stopped", hours=5, number=1):
     """Build a session of an agent."""
     return OpenSession("claude", f"s{number}", "app", title, ending, MOMENT - dt.timedelta(hours=hours))
+
+
+def row(title, note, width, wait):
+    """Return the end of a row with a known wait."""
+    return f'{title}</a><small>{note}</small><b>{wait}</b><i style="width:{width}"></i></div>'
 
 
 def render(boxes, records=None, *days):
@@ -87,6 +97,12 @@ def test_a_stop_does_not_wait_when_a_newer_session_works_on_the_same():
     assert "same" not in render(["sessions"], {"sessions": found})
 
 
+def test_a_session_has_its_hour_and_no_bar():
+    page = render(["sessions"], {"sessions": [open_session()]})
+
+    assert "<span>write the page</span><small>app · Claude Code · interrotta · alle 13:00</small></div>" in page
+
+
 def test_a_session_of_another_day_has_its_day():
     page = render(["sessions"], {"sessions": [open_session(hours=20)]})
 
@@ -94,13 +110,12 @@ def test_a_session_of_another_day_has_its_day():
 
 
 def test_the_row_of_a_session_does_not_change_with_the_clock():
-    session = open_session()
+    parts = {("claude", "sessions"): Part(MOMENT, [open_session()])}
+    moments = (MOMENT, MOMENT + dt.timedelta(hours=1))
 
-    rows = {
-        home.session_row(session, Home(make_context(), {}, now)) for now in (MOMENT, MOMENT + dt.timedelta(hours=1))
-    }
+    pages = {home.render(["sessions"], Home(make_context(), parts, now)) for now in moments}
 
-    assert len(rows) == 1
+    assert len(pages) == 1
 
 
 def test_two_sessions_with_no_title_stay_separate():
@@ -127,10 +142,10 @@ def test_what_a_request_needs_to_go_on(changes, step):
     assert open_request(**changes).step(MOMENT) == step
 
 
-def test_the_oldest_review_is_first_and_the_ones_of_the_team_are_only_a_number():
-    page = render(
-        ["reviews"], {"reviews": [open_request(1, 3), open_request(2, 9), open_request(3, 20, for_team=True)]}
-    )
+def test_the_longest_wait_is_first_and_the_reviews_of_the_team_are_only_a_number():
+    found = [open_request(1, 60, waits=3), open_request(2, 9, waits=9), open_request(3, 20, for_team=True)]
+
+    page = render(["reviews"], {"reviews": found})
 
     assert page.index("title 2") < page.index("title 1")
     assert "title 3" not in page
@@ -142,18 +157,71 @@ def test_a_review_with_no_news_for_two_weeks_does_not_wait():
 
 
 def test_the_requests_to_merge_and_to_repair():
-    found = [open_request(1, approved=True), open_request(2, problem="conflict"), open_request(3)]
+    found = [open_request(1, approved=True, waits=2), open_request(2, problem="checks", waits=0)]
 
     page = render(["changes"], {"open": found})
 
-    assert "title 1</a><small>shop#1 · ultima novità: 1 g</small>" in page
-    assert "title 2</a><small>shop#2 · conflitto · 1 g</small>" in page
-    assert "title 3" not in page
-    assert "3 PR tue aperte" in page
+    assert row("title 1", "shop#1", "100%", "2 g") in page
+    assert row("title 2", "shop#2 · check rossi", "0%", "oggi") in page
+    assert page.index("Tocca a te") < page.index("title 1") < page.index("title 2")
+    assert "Tocca ad altri" not in page
+
+
+def test_a_request_that_waits_for_a_review_is_the_turn_of_others():
+    found = [open_request(1, approved=True, waits=8), open_request(2, waits=4), open_request(3, waits=2)]
+
+    page = render(["changes"], {"open": found})
+
+    assert page.index("title 1") < page.index("Tocca ad altri") < page.index("title 2") < page.index("title 3")
+    assert row("title 2", "shop#2", "50%", "4 g") in page
+
+
+def test_a_wait_with_no_start_is_last_and_has_no_time_and_no_bar():
+    found = [open_request(1, 90, problem="conflict"), open_request(2, 5, problem="changes", waits=1)]
+
+    page = render(["changes"], {"open": found})
+
+    assert page.index("title 2") < page.index("title 1")
+    assert "title 1</a><small>shop#1 · conflitto</small></div>" in page
+
+
+def test_an_approved_request_with_checks_that_run_waits_for_them():
+    page = render(["changes"], {"open": [open_request(1, approved=True, checks_run=True)]})
+
+    assert page.index("Tocca ad altri") < page.index("title 1")
+    assert "title 1</a><small>shop#1 · approvata, check in corso</small></div>" in page
+
+
+def test_drafts_and_requests_with_no_news_are_not_in_the_waits():
+    found = [open_request(1, draft=True, waits=1), open_request(2, updated=31, waits=31)]
+
+    page = render(["changes"], {"open": found})
+
+    assert "Dove è fermo il lavoro" not in page
+    assert "<b>1</b><span>PR ferme</span>" in page
+
+
+def test_each_kind_shows_its_first_rows_and_how_many_are_hidden():
+    broken = [open_request(number, problem="checks", waits=number) for number in range(1, 6)]
+    waiting = [open_request(number, waits=number) for number in range(11, 18)]
+
+    page = render(["reviews", "changes"], {"open": broken + waiting, "reviews": [open_request(20, waits=0)]})
+
+    assert [number for number in range(1, 21) if f"title {number}<" in page] == [3, 4, 5, 13, 14, 15, 16, 17, 20]
+    assert page.count("<p>altre 2</p>") == 2
+
+
+def test_the_waits_are_one_box_in_the_place_of_the_first_kind():
+    records = {"sessions": [open_session()], "cards": [open_card()], "open": [open_request(approved=True, waits=1)]}
+
+    page = render(["sessions", "cards", "changes"], records)
+
+    assert page.count("Dove è fermo il lavoro") == 1
+    assert page.index("write the page") < page.index("title 1") < page.index("The total")
 
 
 def test_an_empty_home_has_no_empty_box():
-    assert render(list(home.SMALL) + list(home.WIDE)).count('<div class="spigo">') == 1
+    assert render(BOXES).count('<div class="spigo">') == 1
 
 
 def test_the_order_of_the_boxes_is_the_one_of_the_config():
@@ -234,7 +302,7 @@ KEY = ("github", "open")
 
 def test_the_cache_gives_back_the_same_data(tmp_path):
     data = {
-        KEY: Part(MOMENT, [open_request()]),
+        KEY: Part(MOMENT, [open_request(waits=2)]),
         ("jira", "cards"): Part(MOMENT, [open_card()], failed=True),
         ("claude", "sessions"): Part(MOMENT, [open_session()]),
     }
@@ -242,6 +310,16 @@ def test_the_cache_gives_back_the_same_data(tmp_path):
     live.save(tmp_path / "live.json", data)
 
     assert live.load(tmp_path / "live.json") == data
+
+
+def test_a_cache_of_the_version_before_has_no_start(tmp_path):
+    path = tmp_path / "live.json"
+    live.save(path, {KEY: Part(MOMENT, [open_request()])})
+    saved = json.loads(path.read_text())
+    del saved[0]["records"][0]["since"]
+    path.write_text(json.dumps(saved))
+
+    assert live.load(path) == {KEY: Part(MOMENT, [open_request()])}
 
 
 @pytest.mark.parametrize("text", ["", "{", "[1]", '[{"source": "x"}]'])
@@ -264,7 +342,6 @@ def test_a_source_that_fails_keeps_its_last_good_answer_and_the_home_says_it():
 
 def test_the_words_of_the_live_data_are_in_the_language_files():
     keys = [f"problem_{name}" for name in (live.CONFLICT, live.CHANGES, live.CHECKS)]
-    keys += [f"step_{step}_short" for step in live.STEPS]
     keys += [f"ending_{ending}" for ending in live.ENDINGS]
 
     assert all(key in ITALIAN.words for key in keys)
