@@ -89,7 +89,7 @@ def with_parts(history: list[Totals], texts: Texts) -> list[Trend]:
 def with_opened(found: Sequence[Trend], history: Sequence[Totals], texts: Texts) -> list[Trend]:
     """Add to the merged requests how many the user opened, because the open work grows when they are more."""
     opened = len(history[-1].did("opened"))
-    note = texts.say("opened_too", n=opened) if opened else ""
+    note = texts.count("opened_too", opened) if opened else ""
     return [replace(trend, note=note) if trend.name == "trend_merged" else trend for trend in found]
 
 

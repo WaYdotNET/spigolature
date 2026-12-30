@@ -35,6 +35,13 @@ def test_a_period_that_is_not_complete_has_no_change():
     assert ">settimana 11</a></th><td>0</td><td>–</td>" in page
 
 
+def test_the_report_does_not_say_how_many_requests_were_opened():
+    page = report.render(make_context(Day(DATE, requests=(make_request(1, "opened", "merged"),))))
+
+    assert "PR unite" in page
+    assert "aperta</small>" not in page
+
+
 def test_each_year_has_its_own_list():
     page = report.render(make_context(work(dt.date(2025, 6, 3)), work(DATE)))
 

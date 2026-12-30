@@ -168,6 +168,7 @@ daily = "08:30"
 - **`[groups]`** makes a report for each group. `init` finds the folders of your repositories and asks which ones are for work and which ones are personal. Each text is a folder below your `roots`, the owner of a repository on GitHub or GitLab, or both with the repository, such as `my-company/shop`. A card has no repository: `cards` gives all of them to a group, and `cards/SHOP` only the ones of a project. The AI sessions are only in the report of everything.
 - **`sessions`**, **`reviews`** and **`changes`** are one box, in the place of the first one. A bar tells how long a pull request waits: from the review request, the approval, the changes requested or the first red check. A session has its hour, and no bar. When the source does not tell when a wait started, there is no bar. A bar is full at 30 days.
 - **`approval_checks`** has the checks that are red only because an approval is missing. A pull request with no other red check is not something to repair: it waits for a review. If nobody was asked for one, it is in "Ask for a review".
+- **`cards`** has the cards in progress. A card has no trace when no commit, no pull request and no AI session of the last 14 days has its key. An open pull request is also a trace, but only with the box `changes` on.
 - **`sessions`** shows the sessions of the agents that stopped, asked you something or finished a turn in the last day. A finished turn can be finished work: the files of the sessions do not tell the difference. The home changes when a scan runs, so it is not a live view.
 - **`ai`** ranks the tools, the models and the projects by tokens. Most tokens are the ones that the cache gives again, and the title says how many. The work in a folder that is not a repository has its own line.
 - **`properties = true`** writes `merged`, `reviews`, `cards`, `ai_cost` and other properties in those notes, only after the period ends. A Bases table can sort and filter them.
@@ -226,10 +227,16 @@ Do these steps in this order. The timers and the hooks call the program, so they
    rm -r ~/.cache/spigolature           # Linux
    ```
 
-4. If you saved a token, delete it: `security delete-generic-password -s spigolature-jira` on macOS, `secret-tool clear service spigolature-jira` on Linux.
+4. If you saved a token, delete it. For Linear, the name is `spigolature-linear`:
+
+   ```sh
+   security delete-generic-password -s spigolature-jira   # macOS
+   secret-tool clear service spigolature-jira             # Linux
+   ```
+
 5. Remove the program: `uv tool uninstall spigolature`.
 
-Your data stays in the vault, in the folder `Spigolature`, until you delete it. The links and the properties in your notes also stay.
+Your data stays in the vault until you delete the folder `Spigolature`. The agents delete their old sessions, so this can be the only copy. The links and the properties in your notes also stay.
 
 ## Development
 

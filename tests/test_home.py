@@ -186,9 +186,10 @@ def test_a_request_that_waits_for_a_review_is_the_turn_of_others():
         (("ci/shop/lint",), "lint · shop#1", "ci/shop/lint · shop#1"),
         (("unit-test", "ci/lint", "ci/docs"), "unit-test +2 · shop#1", "unit-test, ci/lint, ci/docs · shop#1"),
         (("test (a/b)",), "test (a/b) · shop#1", "test (a/b) · shop#1"),
+        (("ci (3.15) / e2e",), "e2e · shop#1", "ci (3.15) / e2e · shop#1"),
         (('<b>"x"',), '&lt;b&gt;"x" · shop#1', "&lt;b&gt;&quot;x&quot; · shop#1"),
     ],
-    ids=["not known", "one", "more", "a slash in the parentheses", "signs of HTML"],
+    ids=["not known", "one", "more", "a slash in the parentheses", "a slash after them", "signs of HTML"],
 )
 def test_a_request_to_repair_says_which_check_is_red(red, note, hint):
     page = render(["changes"], {"open": [open_request(1, problem="checks", red=red)]})
@@ -197,14 +198,19 @@ def test_a_request_to_repair_says_which_check_is_red(red, note, hint):
 
 
 def test_a_request_that_nobody_was_asked_to_review_is_the_turn_of_the_user():
-    found = [open_request(1, waits=2, nobody_asked=True), open_request(2, waits=3), open_request(3, problem="checks")]
+    found = [open_request(1, waits=2, nobody_asked=True), open_request(2, waits=3)]
 
     page = render(["changes"], {"open": found})
 
     assert (
         page.index("Review da chiedere") < page.index("title 1") < page.index("Tocca ad altri") < page.index("title 2")
     )
-    assert "<b>1</b><span>PR da sistemare</span>" in page
+
+
+def test_a_request_that_waits_for_a_review_is_not_to_repair():
+    found = [open_request(1, nobody_asked=True), open_request(2), open_request(3, problem="checks")]
+
+    assert "<b>1</b><span>PR da sistemare</span>" in render(["changes"], {"open": found})
 
 
 def test_a_very_long_wait_has_a_full_bar_and_does_not_change_the_others():
@@ -308,10 +314,11 @@ def test_a_card_that_no_text_names_has_no_trace():
     [
         work_days_ago(0, "SHOP-1 fix"),
         work_days_ago(13, "fix(SHOP-1): the total"),
+        work_days_ago(1, "fix(shop-1): the total"),
         Day(YESTERDAY, requests=(make_request(1, "reviewed", title="SHOP-1 fix"),)),
         Day(YESTERDAY, sessions=(make_session("SHOP-1 fix"),)),
     ],
-    ids=["commit", "the first of the days", "request", "session"],
+    ids=["commit", "the first of the days", "small letters", "request", "session"],
 )
 def test_a_text_of_the_last_days_with_the_key_is_a_trace(day):
     assert "senza tracce" not in render(["cards"], {"cards": [open_card()]}, day)
@@ -400,8 +407,16 @@ def test_the_merged_requests_say_how_many_were_opened():
     assert "<b>1</b><span>PR unite</span><small>2 aperte</small>" in page
 
 
+def test_one_opened_request_has_a_singular_note():
+    page = render(["trends"], None, Day(YESTERDAY, requests=(make_request(1, "opened", "merged"),)))
+
+    assert "<span>PR unite</span><small>1 aperta</small>" in page
+
+
 def test_with_no_opened_request_the_merged_ones_have_no_note():
-    assert "aperte" not in render(["trends"], None, Day(YESTERDAY, requests=(make_request(1, "merged"),)))
+    page = render(["trends"], None, Day(YESTERDAY, requests=(make_request(1, "merged"),)))
+
+    assert "<span>PR unite</span></div>" in page
 
 
 def test_the_home_shows_the_two_parts_of_the_time_to_merge():

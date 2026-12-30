@@ -168,7 +168,7 @@ def open_card(maker: Maker, days: int) -> live.OpenCard:
 
 def open_cards(maker: Maker, number: int) -> list[live.OpenCard]:
     """Return the cards in progress of a team. The first one started long ago, and nobody works on it."""
-    return [open_card(maker, 5 if place else 30) for place in range(number)]
+    return [open_card(maker, 30), *(open_card(maker, 5) for _ in range(number - 1))]
 
 
 # Each session that waits for the user, with the hours from its last message.

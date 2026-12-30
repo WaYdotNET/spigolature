@@ -110,12 +110,12 @@ def is_counted(review: dict, bots_count: bool) -> bool:
     return bots_count or (review["author"] or {}).get("__typename") == "User"
 
 
-# The times of GitHub are all in UTC and in the same format, so their text has their order.
 def by_others(reviews: Iterable[dict], bots_count: bool) -> list[dict]:
     """Return the reviews of an own request that count and that the user did not write."""
     return [review for review in reviews if not review["viewerDidAuthor"] and is_counted(review, bots_count)]
 
 
+# The times of GitHub are all in UTC and in the same format, so their text has their order.
 def first_review(node: dict, bots_count: bool) -> str:
     """Return the time of the first review of another person, or an empty text when the merge did not wait for one."""
     times = (review["submittedAt"] for review in by_others(node["reviews"]["nodes"], bots_count))

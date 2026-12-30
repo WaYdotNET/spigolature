@@ -47,7 +47,7 @@ The pull requests of GitHub and the merge requests of GitLab.
 | `opened` | time or `null` | when somebody opened it |
 | `merged` | time or `null` | when somebody merged it |
 | `did` | list of texts | what the user did on this day: `opened`, `merged`, `reviewed` |
-| `ready` | time or `null` | when it was ready for a review. Only a merged one of the user, with a review, has it |
+| `ready` | time or `null` | when it was ready for a review. Only a pull request of GitHub, of the user and with a review of another person, has it. A review after the merge does not count |
 | `first_review` | time or `null` | the first review of another person, with the same rule |
 
 ## `cards`

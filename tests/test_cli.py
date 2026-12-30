@@ -2,7 +2,6 @@ import os
 import subprocess
 import sys
 import time
-from importlib.metadata import version
 
 import pytest
 
@@ -15,12 +14,14 @@ def test_a_run_tells_what_it_did(config_file, capsys):
     assert capsys.readouterr().out == "Letti 7 giorni. File scritti: 21.\n"
 
 
-def test_the_version_is_the_installed_one(capsys):
+def test_the_version_is_the_installed_one(capsys, monkeypatch):
+    monkeypatch.setattr("spigolature.cli.version", {"spigolature": "1.2.3"}.get)
+
     with pytest.raises(SystemExit) as stop:
         main(["--version"])
 
     assert stop.value.code == 0
-    assert capsys.readouterr().out == f"spigolature {version('spigolature')}\n"
+    assert capsys.readouterr().out == "spigolature 1.2.3\n"
 
 
 def test_the_messages_use_the_first_language(config_file, capsys):

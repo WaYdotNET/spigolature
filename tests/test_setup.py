@@ -2,7 +2,6 @@
 
 import contextlib
 import json
-from importlib.resources import files
 from pathlib import Path
 
 import pytest
@@ -82,14 +81,14 @@ def write_style(vault, text):
     return path
 
 
-def test_the_style_in_the_vault_has_one_comment_and_all_the_rules():
-    source = files("spigolature").joinpath("style.css").read_text(encoding="utf-8")
+def test_the_style_in_the_vault_has_only_the_comment_of_its_checksum():
+    assert obsidian.style().count("/*") == 1
 
-    installed = obsidian.style()
 
-    assert installed.count("/*") == 1
-    assert installed.count("{") == source.count("{")
-    assert installed.count("}") == source.count("}")
+def test_a_style_with_no_comments_keeps_its_rules():
+    css = "/* One. */\n.a {\n  color: red;\n  /* Two\n     lines. */\n  margin: 0;\n}\n"
+
+    assert obsidian.without_comments(css) == ".a {\n  color: red;\n  margin: 0;\n}\n"
 
 
 @pytest.mark.parametrize("command", ["run", "render"])

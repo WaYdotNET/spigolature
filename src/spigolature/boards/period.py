@@ -1,8 +1,11 @@
 """The board of a week, a month, a quarter or a year."""
 
+from collections.abc import Iterable
+
 from spigolature import periods
 from spigolature.boards import html, parts, trends
 from spigolature.boards.parts import Context
+from spigolature.boards.trends import Trend
 from spigolature.days import Document
 from spigolature.periods import Period
 from spigolature.texts import Texts
@@ -26,12 +29,21 @@ def facts(period: Period, totals: Totals, context: Context) -> str:
     return " · ".join(filter(None, (state, parts.counts(numbers, texts) or texts.say("no_work"))))
 
 
+def tiles_of(shown: Iterable[Trend], period: Period, context: Context) -> str:
+    """Return some numbers of a period. A period that is not complete has no judgment."""
+    return html.block(trends.tiles(shown, context.texts, judged=not context.book.is_open(period)))
+
+
 def tiles(period: Period, context: Context) -> str:
-    """Return the numbers of a period with the ones before it. A period that is not complete has no judgment."""
+    """Return the numbers of a period with the ones before it."""
+    return tiles_of(trends.trends_of(context.book.history(period, HISTORY), context.texts), period, context)
+
+
+def tiles_with_opened(period: Period, context: Context) -> str:
+    """Return the same numbers for the board of the period, with the opened requests next to the merged ones."""
     history = context.book.history(period, HISTORY)
-    judged = not context.book.is_open(period)
     shown = trends.with_opened(trends.trends_of(history, context.texts), history, context.texts)
-    return html.block(trends.tiles(shown, context.texts, judged))
+    return tiles_of(shown, period, context)
 
 
 def child_card(period: Period, context: Context) -> str:
@@ -75,7 +87,7 @@ def render(period: Period, context: Context) -> str:
     return html.page(
         [
             parts.header(period, facts(period, totals, context), (), context),
-            tiles(period, context),
+            tiles_with_opened(period, context),
             html.cards(boxes),
             *lists(period, totals, context.texts),
             context.reviews.get(period.label, ""),

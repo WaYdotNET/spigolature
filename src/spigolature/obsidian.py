@@ -57,10 +57,15 @@ def with_mark(css: str) -> str:
     return f"/* An upgrade replaces this file, but not when you change it. {sha256(css.encode()).hexdigest()} */\n{css}"
 
 
+def without_comments(css: str) -> str:
+    """Return the rules of a style."""
+    return COMMENT.sub("", css)
+
+
 def style() -> str:
     """Return the style of this version. The comments stay in the package, because the vault does not need them."""
     css = files("spigolature").joinpath("style.css").read_text(encoding="utf-8")
-    return with_mark(COMMENT.sub("", css))
+    return with_mark(without_comments(css))
 
 
 def is_changed_by_user(content: bytes) -> bool:

@@ -2,6 +2,7 @@
 
 import datetime as dt
 import math
+import re
 import statistics
 from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
@@ -13,7 +14,7 @@ from spigolature import live, periods
 from spigolature.boards import html, parts, ranking, trends
 from spigolature.boards.parts import Context
 from spigolature.boards.period import OPEN
-from spigolature.days import Document, keys_in, named_keys
+from spigolature.days import Document, keys_in, titles_of
 from spigolature.links import report as report_page
 from spigolature.live import ASK, BROKEN, ENDINGS, READY, STALE, WAITING, Live, OpenCard, OpenRequest, OpenSession
 from spigolature.periods import ONE_DAY, Period
@@ -27,6 +28,8 @@ PEOPLE = 8
 IN_PROGRESS = "in-progress"
 # The days of a full bar. One wait of two years must not make all the other bars invisible.
 FULL_BAR = 30
+# A slash that is not in parentheses.
+PATH_MARK = re.compile(r"/(?![^()]*\))")
 
 
 @dataclass(frozen=True)
@@ -168,10 +171,13 @@ def can_trace(home: Home) -> bool:
 
 
 def traced_keys(home: Home) -> set[str]:
-    """Return the keys of the cards in the texts of the last days, and in the open requests of the user."""
+    """Return the keys in the texts of the last days, and in the open requests of the user.
+
+    A key in small letters is a trace too. Another word can then look like a key, but no card has it.
+    """
     days, first = home.context.book.days, home.today - ONE_DAY * (ACTIVE_DAYS - 1)
-    named = (named_keys(day) for date, day in days.items() if first <= date <= home.today)
-    return keys_in(request.title for request in home.records("open") or ()).union(*named)
+    texts = [text for date, day in days.items() if first <= date <= home.today for text in titles_of(day)]
+    return keys_in(text.upper() for text in (*texts, *(item.title for item in home.records("open") or ())))
 
 
 def is_new(card: OpenCard, home: Home) -> bool:
@@ -257,13 +263,15 @@ def session_wait(session: OpenSession, home: Home) -> Wait:
     return Wait(f"<span>{title}</span>", f"{session.project} · {tool} · {how} · {moment(session.updated, home)}")
 
 
-def request_waits(requests: Sequence[OpenRequest], reason: Callable[[OpenRequest], str], home: Home) -> list[Wait]:
+def request_waits(
+    requests: Sequence[OpenRequest], home: Home, note: Callable[[OpenRequest], str] = lambda _item: ""
+) -> list[Wait]:
     """Return a row for each request, with its number and what is important about it."""
     names = parts.short_names(item.repo for item in requests)
     return [
         Wait(
             html.link(item.url, html.text(item.title)),
-            " · ".join(filter(None, (f"{names[item.repo]}#{item.number}", reason(item)))),
+            " · ".join(filter(None, (f"{names[item.repo]}#{item.number}", note(item)))),
             home.age(item.since) if item.since else None,
         )
         for item in requests
@@ -272,8 +280,7 @@ def request_waits(requests: Sequence[OpenRequest], reason: Callable[[OpenRequest
 
 def short_check(name: str) -> str:
     """Return the last part of the path of a check. A matrix can have a path too, in its parentheses."""
-    path, mark, matrix = name.partition(" (")
-    return path.rpartition("/")[2] + mark + matrix
+    return PATH_MARK.split(name)[-1].strip()
 
 
 def red_note(red: Sequence[str]) -> str:
@@ -293,7 +300,7 @@ def repair_wait(request: OpenRequest, wait: Wait, home: Home) -> Wait:
 
 def repair_waits(requests: Sequence[OpenRequest], home: Home) -> list[Wait]:
     """Return a row for each request to repair."""
-    waits = request_waits(requests, lambda _item: "", home)
+    waits = request_waits(requests, home)
     return [repair_wait(request, wait, home) for request, wait in zip(requests, waits, strict=True)]
 
 
@@ -304,14 +311,14 @@ def session_queues(home: Home) -> list[Queue]:
 
 def review_queues(home: Home) -> list[Queue]:
     """Return the reviews that wait for the user."""
-    return [Queue("reviews_todo", "pink", request_waits(active_reviews(home), lambda item: item.author, home))]
+    return [Queue("reviews_todo", "pink", request_waits(active_reviews(home), home, lambda item: item.author))]
 
 
 def change_queues(home: Home) -> list[Queue]:
     """Return the requests that need a reviewer, the ones to merge and the ones to repair."""
     groups = by_step(home)
-    ask = request_waits(groups[ASK], lambda _item: "", home)
-    ready = request_waits(groups[READY], lambda _item: "", home)
+    ask = request_waits(groups[ASK], home)
+    ready = request_waits(groups[READY], home)
     broken = repair_waits(groups[BROKEN], home)
     return [
         Queue("step_ask", "orange", ask),
@@ -322,7 +329,7 @@ def change_queues(home: Home) -> list[Queue]:
 
 def others_queues(home: Home) -> list[Queue]:
     """Return the requests of the user that wait for other people. An approved one waits only for its checks."""
-    waits = request_waits(by_step(home)[WAITING], lambda item: home.say("checks_run") if item.approved else "", home)
+    waits = request_waits(by_step(home)[WAITING], home, lambda item: home.say("checks_run") if item.approved else "")
     return [Queue("step_waiting", "cyan", waits, rows=5)]
 
 
@@ -381,11 +388,10 @@ def card_row(card: OpenCard, note: str, home: Home) -> str:
 def card_box(home: Home) -> str:
     """Return the cards in progress. The ones with no trace are first, and then the last one that changed."""
     quiet = cards_with_no_trace(home)
-    active = [card for card in reversed(oldest_first(home)) if card not in quiet]
-    rows = [card_row(card, home.say("no_trace"), home) for card in quiet] + [
-        card_row(card, "", home) for card in active
-    ]
-    rows = rows[: parts.ROWS]
+    keys = {card.key for card in quiet}
+    active = [card for card in reversed(oldest_first(home)) if card.key not in keys]
+    shown = [*quiet, *active][: parts.ROWS]
+    rows = [card_row(card, home.say("no_trace") if card.key in keys else "", home) for card in shown]
     return html.card(html.text(home.say("cards_now")), [html.grid(rows)] if rows else [], "purple")
 
 
