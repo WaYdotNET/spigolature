@@ -163,8 +163,7 @@ def review_number(home: Home) -> str:
 
 def stale_search(home: Home) -> str:
     """Return the address of the requests with no news on GitHub, the oldest first."""
-    limit = live.stale_limit(home.now).astimezone(dt.UTC)
-    words = f"{STALE_WORDS} updated:<={limit:%Y-%m-%dT%H:%M:%SZ} sort:updated-asc"
+    words = f"{STALE_WORDS} updated:<={live.stale_limit(home.now):%Y-%m-%dT%H:%M:%SZ} sort:updated-asc"
     return f"https://github.com/pulls?q={quote_plus(words)}"
 
 

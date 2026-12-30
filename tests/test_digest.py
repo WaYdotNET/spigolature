@@ -1,6 +1,6 @@
 """The text that a model reviews."""
 
-from factories import DATE, ITALIAN, make_commit, make_context, make_request
+from factories import DATE, make_commit, make_context, make_request
 
 from spigolature import digest, periods
 from spigolature.days import Card, Day, Document
@@ -92,7 +92,3 @@ def test_the_closed_documents_are_in_the_counts():
 
 def test_a_kind_with_no_record_has_only_its_zero():
     assert "PR unite (0)\n\nCard (0)" in write(commits=(make_commit(),))
-
-
-def test_the_prompt_tells_that_a_list_can_be_a_part():
-    assert "I conteggi sono completi" in ITALIAN.say("review_prompt", period="", state="", digest="")

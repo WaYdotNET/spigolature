@@ -6,7 +6,17 @@ from html import unescape
 
 import pytest
 from conftest import NOW
-from factories import DATE, ITALIAN, make_commit, make_context, make_request, make_reviewed, make_session, make_usage
+from factories import (
+    DATE,
+    ITALIAN,
+    ROME,
+    make_commit,
+    make_context,
+    make_request,
+    make_reviewed,
+    make_session,
+    make_usage,
+)
 
 from spigolature import live
 from spigolature.boards import home
@@ -254,6 +264,12 @@ STALE_SEARCH = (
 )
 
 
+def test_the_change_of_the_clock_does_not_move_the_limit_of_the_news():
+    after_the_change = dt.datetime(2026, 11, 10, 18, tzinfo=ROME)
+
+    assert live.stale_limit(after_the_change) == dt.datetime(2026, 10, 10, 17, tzinfo=dt.UTC)
+
+
 def test_the_requests_with_no_news_open_a_search_of_github():
     page = render(["changes"], {"open": [open_request(1, updated=31)]})
 
@@ -268,7 +284,7 @@ def test_the_hint_of_the_search_says_why_github_shows_some_more():
 
 
 def test_with_gitlab_too_the_hint_says_that_the_search_has_only_github():
-    parts = {(source, "open"): Part(MOMENT, [open_request(1, updated=31)]) for source in ("github", "gitlab")}
+    parts = {("github", "open"): Part(MOMENT, [open_request(1, updated=31)]), ("gitlab", "open"): Part(MOMENT, [])}
 
     page = home.render(["changes"], Home(make_context(), parts, MOMENT))
 

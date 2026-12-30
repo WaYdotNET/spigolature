@@ -29,8 +29,11 @@ SHORTEST = {NO_ANSWER: dt.timedelta(minutes=10)}
 
 
 def stale_limit(now: dt.datetime) -> dt.datetime:
-    """Return the last moment of a change that is too old: more than 30 full days."""
-    return now - dt.timedelta(days=STALE_DAYS + 1)
+    """Return the last moment of a change that is too old: more than 30 full days.
+
+    In UTC each day has 24 hours, also when the clock changes.
+    """
+    return now.astimezone(dt.UTC) - dt.timedelta(days=STALE_DAYS + 1)
 
 
 @dataclass(frozen=True)
