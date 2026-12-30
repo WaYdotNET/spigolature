@@ -2,6 +2,7 @@
 
 import datetime as dt
 import json
+from html import unescape
 
 import pytest
 from conftest import NOW
@@ -244,7 +245,42 @@ def test_drafts_and_requests_with_no_news_are_not_in_the_waits():
     page = render(["changes"], {"open": found})
 
     assert "Dove è fermo il lavoro" not in page
-    assert "<b>1</b><span>PR ferme</span>" in page
+    assert ">PR ferme</a>" in page
+
+
+STALE_SEARCH = (
+    "https://github.com/pulls?q=is%3Aopen+is%3Apr+author%3A%40me+archived%3Afalse+draft%3Afalse"
+    "+updated%3A%3C%3D2026-02-07T17%3A00%3A00Z+sort%3Aupdated-asc"
+)
+
+
+def test_the_requests_with_no_news_open_a_search_of_github():
+    page = render(["changes"], {"open": [open_request(1, updated=31)]})
+
+    assert f'<b>1</b><span><a class="external-link" href="{STALE_SEARCH}"' in page
+    assert ">PR ferme</a></span><small>nessuna novità da oltre 30 giorni</small>" in page
+
+
+def test_the_hint_of_the_search_says_why_github_shows_some_more():
+    page = render(["changes"], {"open": [open_request(1, updated=31)]})
+
+    assert 'title="Aprile su GitHub, dalla più vecchia. L\'elenco comprende anche quelle approvate."' in unescape(page)
+
+
+def test_with_gitlab_too_the_hint_says_that_the_search_has_only_github():
+    parts = {(source, "open"): Part(MOMENT, [open_request(1, updated=31)]) for source in ("github", "gitlab")}
+
+    page = home.render(["changes"], Home(make_context(), parts, MOMENT))
+
+    assert "Quelle di GitLab non ci sono." in page
+
+
+def test_with_only_gitlab_there_is_no_search():
+    parts = {("gitlab", "open"): Part(MOMENT, [open_request(1, updated=31)])}
+
+    page = home.render(["changes"], Home(make_context(), parts, MOMENT))
+
+    assert "<span>PR ferme</span>" in page
 
 
 def test_each_kind_shows_its_first_rows_and_how_many_are_hidden():

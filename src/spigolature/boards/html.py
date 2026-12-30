@@ -19,9 +19,10 @@ def text(value: str) -> str:
     return escape(value, quote=False)
 
 
-def link(url: str, content: str, css: str = "") -> str:
+def link(url: str, content: str, css: str = "", hint: str = "") -> str:
     """Return a link to a web page around some HTML."""
-    return f'<a class="{f"external-link {css}".strip()}" href="{escape(url)}">{content}</a>'
+    title = f' title="{escape(hint)}"' if hint else ""
+    return f'<a class="{f"external-link {css}".strip()}" href="{escape(url)}"{title}>{content}</a>'
 
 
 def note_link(path: str, content: str, css: str = "", hint: str = "") -> str:

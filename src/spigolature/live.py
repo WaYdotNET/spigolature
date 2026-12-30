@@ -28,6 +28,11 @@ LONGEST = {FINISHED: dt.timedelta(days=1)}
 SHORTEST = {NO_ANSWER: dt.timedelta(minutes=10)}
 
 
+def stale_limit(now: dt.datetime) -> dt.datetime:
+    """Return the last moment of a change that is too old: more than 30 full days."""
+    return now - dt.timedelta(days=STALE_DAYS + 1)
+
+
 @dataclass(frozen=True)
 class OpenRequest:
     """One open change request. `for_team` is a review that a team must do, and not the user.
@@ -60,7 +65,7 @@ class OpenRequest:
             return DRAFT
         if self.can_merge:
             return READY
-        if (now - self.updated).days > STALE_DAYS:
+        if self.updated <= stale_limit(now):
             return STALE
         return BROKEN if self.problem else self.review_step
 
